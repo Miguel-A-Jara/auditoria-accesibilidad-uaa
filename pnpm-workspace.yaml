@@ -1,0 +1,6 @@
+# Vite+ exige que todo el proyecto use su propia copia de Vite.
+overrides:
+  vite@*: npm:@voidzero-dev/vite-plus-core@8.4.5000
+
+# Permite que las variables de entorno de los scripts funcionen también en Windows.
+shellEmulator: true

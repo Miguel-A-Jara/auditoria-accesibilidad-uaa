@@ -1,0 +1,17 @@
+# Dependencias y salida de compilación
+node_modules/
+dist/
+
+# Variables de entorno y claves
+.env*
+
+# Sesiones de los portales y resultados sin anonimizar
+sesiones/
+resultados/
+
+# Guía de tareas: no se sube nunca al repositorio
+Tesis - Guia de tareas para IA.md
+
+# Archivos del sistema operativo y registros
+.DS_Store
+*.log

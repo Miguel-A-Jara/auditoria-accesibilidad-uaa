@@ -1,0 +1,259 @@
+# T-02. Definición de la herramienta de auditoría
+
+> **Qué es este archivo.** Decisiones cerradas el 25/12/2026 para la tarea T-02 («Crear el repositorio y el esqueleto de la herramienta») del Trabajo de Grado de Miguel Ángel Jara Acuña. Está escrito para dárselo a Claude Code junto con la «Guía de tareas de la tesis para un asistente de inteligencia artificial». Si algo de este archivo contradice la guía, vale la guía.
+> **Dónde va.** En el repositorio, como `docs/definicion-herramienta.md`. La sección 4 es la fuente de los nombres de módulos y funciones que el libro reutiliza (lista «Funciones de la herramienta» y Algoritmos 1 y 2).
+
+---
+
+## 1. Decisiones cerradas
+
+| Tema | Decisión |
+|---|---|
+| Repositorio | GitHub, `auditoria-accesibilidad-uaa`, privado mientras dura el trabajo; pasa a público en T-24 |
+| Descripción del repositorio | «Herramienta de auditoría automatizada de accesibilidad web según las Pautas de Accesibilidad para el Contenido Web (WCAG) 2.2, con propuesta de correcciones asistida por inteligencia artificial. Trabajo de Grado, Licenciatura en Ciencias Informáticas, Universidad Autónoma de Asunción.» |
+| Licencia | MIT |
+| Entorno de ejecución | Node 26, línea con soporte de largo plazo (Long-Term Support, LTS) |
+| Gestor de paquetes | pnpm |
+| Lenguaje | TypeScript en modo estricto |
+| Cadena de herramientas | Vite+ (comando `vp`): formato con Oxfmt, reglas de estilo con Oxlint, pruebas con Vitest |
+| Almacenamiento | Solo archivos de Notación de Objetos de JavaScript (JavaScript Object Notation, JSON). SQLite se evalúa recién en T-11, si la agregación lo pide |
+| Navegador | El Chromium que instala Playwright, con la versión fijada. No se audita con otros navegadores |
+| Idioma del código | Español sin tildes y sin «ñ» en nombres de módulos, funciones, tipos, campos y comandos. Comentarios y documentación en español normal |
+| Equipo del autor | macOS |
+
+## 2. Uso de Vite+
+
+- Vite+ es una herramienta reciente y cambia rápido. **No confíes en lo que recuerdes de sus comandos:** lee `https://viteplus.dev/guide/` y la salida de `vp help` antes de configurar.
+- Fija la versión exacta de `vite-plus` en `package.json` (sin `^` ni `~`). Lo mismo para `playwright`, `@axe-core/playwright` y `axe-core`: sus versiones son un dato de la tesis.
+- Fija Node 26 y pnpm con el mecanismo de Vite+ para versiones del entorno, de modo que cualquiera que clone el repositorio use las mismas.
+- No instales Vitest, Oxlint, Oxfmt ni tsdown por separado: los provee Vite+.
+- Toda la configuración (pruebas, reglas de estilo, formato) va en un único `vite.config.ts`.
+- Las instrucciones de instalación deben servir con y sin el comando `vp` instalado de forma global (por ejemplo, `pnpm exec vp check`).
+- Node 26 ejecuta TypeScript directamente. Durante el desarrollo, la herramienta corre con `node src/cli.ts`, sin paso de compilación. Usa solo sintaxis de TypeScript que se pueda borrar (sin `enum` ni propiedades de parámetro) y actívalo en `tsconfig.json`. El empaquetado con `vp pack` queda para cuando haga falta.
+
+## 3. Estructura de carpetas
+
+```
+auditoria-accesibilidad-uaa/
+├── docs/
+│   └── definicion-herramienta.md      este archivo
+├── flujos/
+│   └── sitio-institucional.ts         flujos declarados como datos (T-05 y T-08 agregan archivos)
+├── src/
+│   ├── cli.ts                         punto de entrada de la línea de comandos
+│   ├── tipos.ts                       tipos compartidos (sección 5)
+│   ├── recorrido.ts
+│   ├── captura.ts
+│   ├── auditoria.ts
+│   ├── indicadores.ts
+│   ├── almacenamiento.ts
+│   ├── correccion.ts
+│   └── informe.ts
+├── pruebas/                           pruebas de unidad e integración (T-14)
+├── resultados/                        salida de cada ejecución; fuera del control de versiones
+├── sesiones/                          estado de sesión de Playwright (T-08); fuera del control de versiones
+├── .gitignore
+├── LICENSE
+├── README.md
+├── package.json
+├── tsconfig.json
+└── vite.config.ts
+```
+
+Un módulo por responsabilidad. Si un módulo crece, se convierte en carpeta con el mismo nombre; el nombre no cambia.
+
+## 4. Módulos y funciones principales
+
+Estos nombres son definitivos. El libro los copia tal cual.
+
+| Módulo | Función | Qué hace | Se implementa en |
+|---|---|---|---|
+| `recorrido` | `recorrerFlujo` | Ejecuta en orden los pasos de un flujo y entrega cada estado alcanzado | T-02 (mínimo), T-05, T-08 |
+| `recorrido` | `ejecutarPaso` | Realiza la acción de un paso (navegar, hacer clic, esperar) y confirma que el estado está renderizado | T-02 (solo navegar), T-05 |
+| `captura` | `capturarEstado` | Guarda el HTML renderizado y la captura de pantalla del estado actual | T-02 (mínimo), T-05 |
+| `captura` | `anonimizarCaptura` | Reemplaza datos personales en el HTML y enmascara esas zonas en la imagen, antes de guardar | T-08 |
+| `auditoria` | `auditarEstado` | Ejecuta axe-core sobre el estado actual y devuelve las violaciones | T-02 |
+| `auditoria` | `mapearCriterio` | Traduce una regla de axe-core a su criterio de éxito, su nivel y su severidad | T-02 (básico), T-05 |
+| `indicadores` | `contarViolaciones` | Cuenta violaciones por criterio, severidad, portal y flujo | T-11 |
+| `indicadores` | `calcularConformidad` | Calcula la conformidad automatizable por estado y por flujo | T-11 |
+| `indicadores` | `registrarIdiomaDeclarado` | Lee el idioma declarado y lo compara con el idioma real del contenido | T-11 |
+| `indicadores` | `calcularTraducibilidad` | Clasifica el contenido crítico en las cinco categorías y calcula la proporción | T-11 |
+| `almacenamiento` | `guardarEjecucion` | Escribe los metadatos de una ejecución | T-02 |
+| `almacenamiento` | `guardarEstado` | Escribe el resultado de un estado capturado | T-02 |
+| `almacenamiento` | `leerEjecucion` | Lee una ejecución guardada, para indicadores, corrección e informe | T-11 |
+| `correccion` | `agruparViolaciones` | Agrupa por regla, patrón de selector y portal | T-13 |
+| `correccion` | `proponerCorreccion` | Pide al modelo de lenguaje la corrección de un grupo, con salida estructurada | T-13 |
+| `correccion` | `aplicarCorreccion` | Aplica el código corregido sobre una copia local del HTML | T-13 |
+| `correccion` | `reauditarCopia` | Vuelve a auditar la copia corregida | T-13 |
+| `correccion` | `calcularTasaCorreccion` | Calcula la tasa de corrección automática por tipo y por iteración | T-13 |
+| `informe` | `generarInforme` | Genera el informe estático por portal y por flujo | T-14 |
+
+En T-02, los módulos `indicadores`, `correccion` e `informe` existen como archivos con las funciones declaradas y sin implementar (lanzan un error «no implementado: T-NN»). No adelantes su lógica.
+
+Comandos de la línea de comandos: `auditar` (T-02), `corregir` (T-13), `informe` (T-14).
+
+## 5. Esquema de los datos guardados
+
+Se usa «estado» para toda página o pantalla capturada, porque en las aplicaciones de página única la dirección no siempre cambia.
+
+```ts
+export type Portal = 'sitio-institucional' | 'ecampus' | 'uaapp-web' | 'portal-pagos';
+export type Severidad = 'critica' | 'grave' | 'moderada' | 'menor';
+export type Nivel = 'A' | 'AA';
+
+export interface Ejecucion {
+  id: string;                    // fecha y hora de inicio, apta para nombre de carpeta
+  iniciadaEn: string;            // ISO 8601
+  finalizadaEn: string | null;
+  flujos: string[];              // codigos recorridos: 'T1', 'T2', ...
+  etiquetasAxe: string[];        // reglas activadas
+  versiones: {
+    herramienta: string;
+    node: string;
+    playwright: string;
+    axeCore: string;
+    navegador: string;
+  };
+  entorno: {
+    sistemaOperativo: string;
+    agenteUsuario: string;
+    anchoVentana: number;
+    altoVentana: number;
+  };
+}
+
+export interface EstadoCapturado {
+  idEjecucion: string;
+  portal: Portal;
+  flujo: string;                 // 'T1' a 'T11'
+  paso: string;                  // 'T1-01'
+  descripcion: string;           // descripcion estable del estado
+  direccion: string;             // sin parametros que identifiquen al alumno
+  requiereSesion: boolean;
+  capturadoEn: string;           // ISO 8601
+  archivos: {
+    html: string;                // HTML renderizado
+    captura: string;             // imagen de pantalla
+    axeCrudo: string;            // salida completa de axe-core, sin transformar
+  };
+  violaciones: Violacion[];
+}
+
+export interface Violacion {
+  regla: string;                 // identificador de axe-core, p. ej. 'image-alt'
+  criterios: string[];           // criterios de exito, p. ej. ['1.1.1']
+  nivel: Nivel | null;
+  severidad: Severidad;
+  selector: string;
+  fragmentoHtml: string;
+  resumenFalla: string;
+  componente?: string;           // afiche, banner o carrusel auditado aparte (T-05)
+}
+```
+
+Reglas del esquema:
+
+- **Unidad de conteo:** un registro `Violacion` por cada nodo afectado, no por regla. El conteo por regla se deriva. Esta unidad es la que usa la tasa de corrección.
+- **Severidad:** `critical` → `critica`, `serious` → `grave`, `moderate` → `moderada`, `minor` → `menor`.
+- **Salida cruda:** además de las violaciones transformadas, se guarda la salida completa de axe-core. T-14 exige reproducir exactamente lo que axe-core reporta, y la salida cruda es la referencia.
+- **Disposición en disco:** `resultados/<idEjecucion>/ejecucion.json` y `resultados/<idEjecucion>/<flujo>/<paso>/` con `estado.json`, `pagina.html`, `captura.png` y `axe-crudo.json`.
+
+## 6. Declaración de flujos
+
+Los flujos son datos. Agregar un flujo no debe requerir tocar `src/`.
+
+```ts
+export interface Flujo {
+  codigo: string;                // 'T1'
+  portal: Portal;
+  nombre: string;
+  requiereSesion: boolean;
+  provisional?: boolean;         // true mientras T-01 no confirme los pasos
+  pasos: Paso[];
+}
+
+export interface Paso {
+  id: string;                    // 'T1-01'
+  descripcion: string;
+  accion:
+    | { tipo: 'navegar'; direccion: string }
+    | { tipo: 'clic'; selector: string }
+    | { tipo: 'esperar'; selector: string };
+  esperar?: { selector?: string; milisegundos?: number };  // condicion de «ya renderizo»
+  ultimoPermitido?: boolean;     // T8, T10 y T11: no hay pasos despues de este
+}
+```
+
+Para T-02, `flujos/sitio-institucional.ts` declara solo esto:
+
+```ts
+export const flujos = [
+  {
+    codigo: 'T1',
+    portal: 'sitio-institucional',
+    nombre: 'Informarse sobre convocatoria e inscripcion y explorar carreras',
+    requiereSesion: false,
+    provisional: true,
+    pasos: [
+      {
+        id: 'T1-01',
+        descripcion: 'Portada del sitio institucional',
+        accion: { tipo: 'navegar', direccion: 'https://www.uaa.edu.py/' },
+      },
+    ],
+  },
+] satisfies Flujo[];
+```
+
+El resto de los pasos de T1 y todo T2 se agregan en T-05, con la tabla real de T-01. **No inventes los pasos que faltan.**
+
+## 7. Camino mínimo de T-02
+
+Un solo comando:
+
+```
+pnpm auditar --flujo T1
+```
+
+Qué hace, en orden:
+
+1. Lee el flujo `T1` de la configuración.
+2. Abre Chromium con Playwright, con un tamaño de ventana fijo.
+3. Navega a la portada y espera a que el Modelo de Objetos del Documento (Document Object Model, DOM) esté renderizado.
+4. Ejecuta axe-core con las etiquetas `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa` y `wcag22aa` (niveles A y AA de las Pautas 2.2). Confirma estos nombres contra la documentación de la versión instalada.
+5. Guarda `ejecucion.json` y los cuatro archivos del estado.
+6. Imprime un resumen: cantidad de violaciones por severidad y la ruta de la carpeta de resultados.
+
+## 8. Reglas que valen desde el primer commit
+
+- Sin interfaz gráfica, sin despliegue, sin servicios en la nube.
+- Ninguna acción que modifique estado en los portales. En T-02 la única acción es navegar a una página pública.
+- Ritmo de peticiones bajo: una pausa configurable entre pasos, con un valor por defecto de dos segundos. Es el sitio de la universidad del autor.
+- Sin credenciales, claves ni datos personales en el código ni en el repositorio.
+- `.gitignore` incluye desde el inicio: `node_modules/`, `dist/`, `.env*`, `sesiones/` y `resultados/`. Los resultados anonimizados se publican recién en T-24, de forma deliberada.
+- La «Guía de tareas para IA» no se sube al repositorio. Si está en la carpeta de trabajo, se agrega al `.gitignore`.
+- El `README.md` va en español e incluye: qué es, requisitos, instalación, cómo ejecutar el comando y dónde queda la salida.
+
+## 9. Pasos
+
+**Autor**
+
+1. Crear en GitHub el repositorio privado `auditoria-accesibilidad-uaa`, vacío, con la descripción de la sección 1.
+2. Clonarlo y copiar este archivo a `docs/definicion-herramienta.md`.
+3. Abrir Claude Code en la carpeta y pedir la implementación de T-02 según este archivo y la guía.
+4. Ejecutar `pnpm auditar --flujo T1` y revisar la carpeta de resultados.
+
+**Claude Code**
+
+1. Leer la guía (secciones 1 a 4 y T-02) y este archivo.
+2. Leer la documentación vigente de Vite+ y crear el proyecto.
+3. Implementar el camino mínimo de la sección 7 con los nombres de la sección 4.
+4. Escribir el `README.md` y una prueba de unidad de `mapearCriterio`.
+5. Comprobar la definición de hecho.
+
+## 10. Definición de hecho de T-02
+
+- Un solo comando audita la portada del sitio institucional y guarda las violaciones en un archivo estructurado.
+- El repositorio tiene instrucciones de instalación.
+
+Solo el autor marca la tarea como hecha.

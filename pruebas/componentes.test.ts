@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { auditarComponente, auditarEstado } from '../src/auditoria.ts';
 import { capturarComponente, capturarEstado, detectarDocumentos } from '../src/captura.ts';
 import { ejecutarPaso, recorrerCarrusel } from '../src/recorrido.ts';
-import type { CarruselDeclarado } from '../src/tipos.ts';
+import type { AficheDeclarado, CarruselDeclarado } from '../src/tipos.ts';
 
 const CARRUSEL: CarruselDeclarado = {
   tipo: 'carrusel',
@@ -15,6 +15,8 @@ const CARRUSEL: CarruselDeclarado = {
   diapositiva: '.diapositiva',
   avanzar: { rol: 'button', nombre: 'Next' },
 };
+
+const AFICHES: AficheDeclarado = { tipo: 'afiche', prefijo: 'N', zona: '.afiche' };
 
 const PAGINA = `<!doctype html>
 <html lang="es"><head><title>Prueba</title><style>
@@ -179,9 +181,9 @@ describe('auditoría por zonas', () => {
   const imagenesSinAlt = (violaciones: { regla: string; selector: string }[]) =>
     violaciones.filter(({ regla }) => regla === 'image-alt');
 
-  it('excluye de la página las zonas de los componentes', async () => {
+  it('excluye de la página las diapositivas y los afiches', async () => {
     const completa = await auditarEstado(pagina);
-    const { violaciones } = await auditarEstado(pagina, ['#carrusel', '.afiche']);
+    const { violaciones } = await auditarEstado(pagina, [CARRUSEL, AFICHES]);
     expect(imagenesSinAlt(completa.violaciones)).toHaveLength(2);
     expect(imagenesSinAlt(violaciones).map(({ selector }) => selector)).toEqual(['#de-la-pagina']);
     expect(violaciones.every((violacion) => !('componente' in violacion))).toBe(true);
@@ -199,13 +201,38 @@ describe('auditoría por zonas', () => {
     expect(await pagina.locator(dos.zona).getAttribute('href')).toBe('/dos');
   });
 
-  it('limita la auditoría de una diapositiva a la zona del carrusel', async () => {
+  it('limita la auditoría de una diapositiva a la diapositiva', async () => {
     await pagina.evaluate('window.avanzar()');
     await pagina.waitForTimeout(150);
-    const { zona, violaciones } = await auditarComponente(pagina.locator('#carrusel'), 'C2');
-    expect(zona).toBe('#carrusel');
+    const { zona, violaciones } = await auditarComponente(
+      pagina.locator('.diapositiva').nth(1),
+      'C2',
+    );
+    expect(zona).toBe('#carrusel > div:nth-child(2)');
     expect(imagenesSinAlt(violaciones)).toHaveLength(1);
     expect(violaciones[0]?.componente).toBe('C2');
+  });
+
+  it('cuenta una sola vez, en la página, un control defectuoso del carrusel', async () => {
+    await pagina.addStyleTag({ content: 'button { min-width: 24px; min-height: 24px }' });
+    await pagina.evaluate(() => {
+      for (const imagen of document.querySelectorAll('img:not([alt])')) {
+        imagen.setAttribute('alt', 'Imagen');
+      }
+      document.querySelector('#carrusel button')!.textContent = '';
+    });
+    const dePagina = await auditarEstado(pagina, [CARRUSEL, AFICHES]);
+    const deDiapositivas = await recorrerCarrusel(pagina, CARRUSEL, [], (diapositiva, indice) =>
+      auditarComponente(diapositiva, `C${indice + 1}`),
+    );
+    expect(deDiapositivas).toHaveLength(3);
+    const violaciones = [dePagina, ...deDiapositivas].flatMap((parte) => parte.violaciones);
+    expect(violaciones).toHaveLength(1);
+    expect(violaciones[0]).toMatchObject({
+      regla: 'button-name',
+      selector: 'button:nth-child(4)',
+    });
+    expect(violaciones[0]).not.toHaveProperty('componente');
   });
 });
 

@@ -69,7 +69,7 @@ resultados/<idEjecucion>/
 
 En `estado.json`:
 
-- `violaciones` tiene un registro por nodo afectado. Las de un componente llevan su identificador en `componente`; la auditoría de la página excluye esas zonas.
+- `violaciones` tiene un registro por nodo afectado. Las de un componente llevan su identificador en `componente`; la auditoría de la página excluye las diapositivas y los afiches, pero no los controles del carrusel ([ADR 0022](docs/adr/0022-controles-del-carrusel-con-la-pagina.md)).
 - `componentes` lista las diapositivas y los afiches auditados aparte, con los textos alternativos de sus imágenes.
 - `documentos` lista los enlaces a archivos, con su texto y su dirección. La herramienta no los descarga.
 

@@ -1,7 +1,7 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import type { AxeResults, NodeResult, Result } from 'axe-core';
 import type { Locator, Page } from 'playwright';
-import type { Nivel, Severidad, Violacion } from './tipos.ts';
+import type { ComponenteDeclarado, Nivel, Severidad, Violacion } from './tipos.ts';
 
 export const ETIQUETAS_AXE = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -22,10 +22,10 @@ interface ResultadoAuditoria {
 
 export async function auditarEstado(
   pagina: Page,
-  zonasExcluidas: string[] = [],
+  componentes: ComponenteDeclarado[] = [],
 ): Promise<ResultadoAuditoria> {
   const constructor = new AxeBuilder({ page: pagina });
-  for (const zona of zonasExcluidas) constructor.exclude(zona);
+  for (const componente of componentes) constructor.exclude(selectorDeElementos(componente));
   return ejecutarAxe(constructor);
 }
 
@@ -80,6 +80,12 @@ export function mapearCriterio(
 
 function unirSelector(destino: NodeResult['target']): string {
   return destino.map((parte) => (Array.isArray(parte) ? parte.join(' >>> ') : parte)).join(' | ');
+}
+
+function selectorDeElementos(componente: ComponenteDeclarado): string {
+  return componente.tipo === 'carrusel'
+    ? `:is(${componente.zona}) :is(${componente.diapositiva})`
+    : componente.zona;
 }
 
 async function calcularSelectorUnico(zona: Locator): Promise<string> {

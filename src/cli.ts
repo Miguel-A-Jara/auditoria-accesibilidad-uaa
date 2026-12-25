@@ -130,10 +130,7 @@ async function auditarPaso(
   const documentos = await detectarDocumentos(pagina);
   const capturadoEn = new Date().toISOString();
   const { archivos, auditoria } = await capturarEstado(pagina, carpeta, () =>
-    auditarEstado(
-      pagina,
-      declarados.map(({ zona }) => zona),
-    ),
+    auditarEstado(pagina, declarados),
   );
 
   const auditados: ComponenteAuditado[] = [];
@@ -177,14 +174,13 @@ async function auditarComponentes(
   declarado: ComponenteDeclarado,
   carpeta: string,
 ): Promise<ComponenteAuditado[]> {
-  const zonas = pagina.locator(declarado.zona);
-  const auditar = async (elemento: Locator, zona: Locator, indice: number) => {
+  const auditar = async (elemento: Locator, indice: number) => {
     const id = `${declarado.prefijo}${indice + 1}`;
     const { archivos, textosAlternativos, auditoria } = await capturarComponente(
       elemento,
       carpeta,
       id,
-      () => auditarComponente(zona, id),
+      () => auditarComponente(elemento, id),
     );
     const { zona: selector, violaciones, axeCrudo } = auditoria;
     const componente: ComponenteCapturado = {
@@ -198,13 +194,11 @@ async function auditarComponentes(
   };
 
   if (declarado.tipo === 'carrusel') {
-    return recorrerCarrusel(pagina, declarado, paso.controlesProhibidos, (diapositiva, indice) =>
-      auditar(diapositiva, zonas, indice),
-    );
+    return recorrerCarrusel(pagina, declarado, paso.controlesProhibidos, auditar);
   }
   const auditados: ComponenteAuditado[] = [];
-  for (const [indice, afiche] of (await zonas.all()).entries()) {
-    auditados.push(await auditar(afiche, afiche, indice));
+  for (const [indice, afiche] of (await pagina.locator(declarado.zona).all()).entries()) {
+    auditados.push(await auditar(afiche, indice));
   }
   return auditados;
 }

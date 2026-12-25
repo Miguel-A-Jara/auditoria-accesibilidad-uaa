@@ -1,6 +1,6 @@
 # 0017. Los afiches se auditan aparte y la página excluye las zonas de sus componentes
 
-- **Estado:** aceptada
+- **Estado:** aceptada. El [ADR 0022](0022-controles-del-carrusel-con-la-pagina.md) reemplaza qué se excluye de la página en un carrusel: las diapositivas, no la zona completa
 - **Fecha:** 2026-12-25
 - **Origen:** decisión 2 del autor para T-05.
 

@@ -18,6 +18,15 @@ pnpm auditar --flujo T1   # visita el sitio real: ver «Portales»
 
 Ejecuta `pnpm comprobar` y `pnpm probar` antes de dar un cambio por terminado.
 
+## Plan de tareas
+
+- **Tareas y flujos son cosas distintas.** `T-01` a `T-28`, con guion y dos dígitos, son tareas de la tesis. `T1` a `T11`, sin guion, son flujos del estudiante en los portales. Si el autor escribe «T5» y el contexto no lo aclara, pregunta a cuál se refiere.
+- **Estado de las tareas:** pestaña «Plan de Tareas» de la planilla de Google «Tesis - Información General». La fila N.º 5 es `T-05`. Tiene la descripción, la definición de hecho, las dependencias y si está hecha.
+- **Detalle de cada tarea:** «Guía de tareas para IA», un archivo local que suele estar en la carpeta que contiene este repositorio.
+- Antes de empezar una tarea, lee su fila y su sección de la guía, y comprueba que sus dependencias estén hechas. Si falta alguna, avisa al autor.
+- La planilla es privada: no escribas su enlace en el repositorio. Si no lo tienes o no puedes abrirla, pídeselo al autor; no supongas el estado de una tarea.
+- No modifiques la planilla sin que el autor lo pida. Solo el autor marca una tarea como hecha.
+
 ## Portales
 
 - Nunca hagas ni programes acciones que modifiquen datos en los portales: no inscribir, no pagar, no enviar solicitudes. Un paso con `ultimoPermitido` es el último del flujo.

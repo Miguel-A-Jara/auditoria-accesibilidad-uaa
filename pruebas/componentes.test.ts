@@ -213,6 +213,53 @@ describe('auditoría por zonas', () => {
     expect(violaciones[0]?.componente).toBe('C2');
   });
 
+  it.each([
+    ':scope > .diapositiva',
+    '> .diapositiva',
+    '.diapositiva:visible',
+    '.diapositiva:has-text("Uno")',
+    'css=.diapositiva',
+    'xpath=./div',
+  ])('excluye de la página lo que Playwright encuentra con «%s»', async (diapositiva) => {
+    await pagina.evaluate(() => document.querySelector('.activa img')!.removeAttribute('alt'));
+    const { violaciones } = await auditarEstado(pagina, [{ ...CARRUSEL, diapositiva }, AFICHES]);
+    expect(imagenesSinAlt(violaciones).map(({ selector }) => selector)).toEqual(['#de-la-pagina']);
+  });
+
+  it('distingue la página de una diapositiva dentro de un shadow DOM', async () => {
+    await pagina.setContent(`<!doctype html><html lang="es"><title>Prueba</title><main>
+      <div><p>Antes</p></div><div id="externo"><template shadowrootmode="open">
+        <img id="fuera" src="data:,">
+        <div><template shadowrootmode="open">
+          <div class="diapositiva"><div><img src="data:,">Uno</div></div>
+          <div class="diapositiva"><div><img alt="Dos" src="data:,">Dos</div></div>
+        </template></div>
+      </template></div></main></html>`);
+    const carrusel = { ...CARRUSEL, zona: '#externo' };
+    const diapositivas = pagina.locator('#externo .diapositiva');
+    const { violaciones } = await auditarEstado(pagina, [carrusel]);
+    const uno = await auditarComponente(diapositivas.nth(0), 'C1');
+    const dos = await auditarComponente(diapositivas.nth(1), 'C2');
+    expect(violaciones.map(({ selector }) => selector)).toEqual(['#externo >>> #fuera']);
+    expect(uno.zona).toBe('#externo >>> :host > div:nth-child(2) >>> :host > div:nth-child(1)');
+    expect(uno.violaciones.map(({ regla }) => regla)).toEqual(['image-alt']);
+    expect(dos.violaciones).toEqual([]);
+  });
+
+  it('falla si los componentes cambian de lugar mientras se audita la página', async () => {
+    await pagina.evaluate(() => {
+      Object.defineProperty(window, 'axe', {
+        configurable: true,
+        get: () => undefined,
+        set(valor) {
+          Object.defineProperty(window, 'axe', { value: valor, writable: true });
+          document.querySelector('main')!.before(document.createElement('div'));
+        },
+      });
+    });
+    await expect(auditarEstado(pagina, [AFICHES])).rejects.toThrow('cambiaron de lugar');
+  });
+
   it('cuenta una sola vez, en la página, un control defectuoso del carrusel', async () => {
     await pagina.addStyleTag({ content: 'button { min-width: 24px; min-height: 24px }' });
     await pagina.evaluate(() => {

@@ -14,6 +14,9 @@ El caso no llegó a darse en los datos: en la ejecución `2026-12-25T22-33-47-50
 
 - Cada diapositiva se audita con axe-core limitado a la diapositiva misma. El campo `zona` de su `ComponenteCapturado` es el selector de la diapositiva.
 - `auditarEstado` recibe los componentes declarados y excluye solo las diapositivas y los afiches.
+- Los elementos los busca siempre Playwright, tanto para auditarlos como para excluirlos. A axe-core se le entrega un selector único por elemento, calculado a partir de su posición. Así, un selector que Playwright acepta y CSS no, como `:visible` o `xpath=`, no deja de excluirse sin aviso.
+- El selector cruza el shadow DOM: un tramo por cada raíz, separados por ` >>> ` en `zona`.
+- Las posiciones se calculan otra vez al terminar de auditar la página. Si cambiaron, la ejecución termina con error, porque no se puede asegurar qué se excluyó.
 - Lo demás del carrusel, como sus controles y contenedores, se audita con la página. Sus violaciones no llevan `componente`.
 
 El resto de los ADR 0016 y 0017 sigue vigente: el recorrido, los identificadores, las capturas y la auditoría de los afiches.

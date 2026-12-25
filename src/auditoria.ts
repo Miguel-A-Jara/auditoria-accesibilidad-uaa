@@ -1,6 +1,6 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import type { AxeResults, NodeResult, Result } from 'axe-core';
-import type { Page } from 'playwright';
+import type { Locator, Page } from 'playwright';
 import type { Nivel, Severidad, Violacion } from './tipos.ts';
 
 export const ETIQUETAS_AXE = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -15,10 +15,37 @@ const SEVERIDADES: Record<NonNullable<Result['impact']>, Severidad> = {
   minor: 'menor',
 };
 
+interface ResultadoAuditoria {
+  violaciones: Violacion[];
+  axeCrudo: AxeResults;
+}
+
 export async function auditarEstado(
   pagina: Page,
-): Promise<{ violaciones: Violacion[]; axeCrudo: AxeResults }> {
-  const axeCrudo = await new AxeBuilder({ page: pagina }).withTags(ETIQUETAS_AXE).analyze();
+  zonasExcluidas: string[] = [],
+): Promise<ResultadoAuditoria> {
+  const constructor = new AxeBuilder({ page: pagina });
+  for (const zona of zonasExcluidas) constructor.exclude(zona);
+  return ejecutarAxe(constructor);
+}
+
+export async function auditarComponente(
+  zona: Locator,
+  id: string,
+): Promise<ResultadoAuditoria & { zona: string }> {
+  const selector = await calcularSelectorUnico(zona);
+  const { violaciones, axeCrudo } = await ejecutarAxe(
+    new AxeBuilder({ page: zona.page() }).include(selector),
+  );
+  return {
+    zona: selector,
+    violaciones: violaciones.map((violacion) => ({ ...violacion, componente: id })),
+    axeCrudo,
+  };
+}
+
+async function ejecutarAxe(constructor: AxeBuilder): Promise<ResultadoAuditoria> {
+  const axeCrudo = await constructor.withTags(ETIQUETAS_AXE).analyze();
   const violaciones = axeCrudo.violations.flatMap((regla) => {
     const criterio = mapearCriterio(regla);
     return regla.nodes.map((nodo) => ({
@@ -53,4 +80,22 @@ export function mapearCriterio(
 
 function unirSelector(destino: NodeResult['target']): string {
   return destino.map((parte) => (Array.isArray(parte) ? parte.join(' >>> ') : parte)).join(' | ');
+}
+
+async function calcularSelectorUnico(zona: Locator): Promise<string> {
+  return zona.evaluate((elemento) => {
+    const tramos: string[] = [];
+    for (let actual: Element | null = elemento; actual; actual = actual.parentElement) {
+      const id = actual.id && `#${CSS.escape(actual.id)}`;
+      if (id && document.querySelectorAll(id).length === 1) {
+        tramos.unshift(id);
+        break;
+      }
+      const posicion = [...(actual.parentElement?.children ?? [actual])].indexOf(actual) + 1;
+      tramos.unshift(
+        actual.parentElement ? `${actual.localName}:nth-child(${posicion})` : actual.localName,
+      );
+    }
+    return tramos.join(' > ');
+  });
 }

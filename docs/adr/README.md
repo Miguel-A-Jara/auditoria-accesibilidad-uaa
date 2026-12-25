@@ -21,3 +21,9 @@ Un ADR aceptado no se reescribe. Si una decisión cambia, se escribe un ADR nuev
 | [0013](0013-condicion-de-renderizado-obligatoria.md) | Cada paso declara el selector que prueba su renderizado | Aceptada; 0015 lleva la regla al tipo `Paso` |
 | [0014](0014-ubicacion-del-navegador.md) | Fijar la ubicación del navegador en `config` de `package.json` | Aceptada |
 | [0015](0015-selector-obligatorio-en-el-tipo.md) | El tipo `Paso` y la definición exigen `esperar.selector` | Aceptada |
+| [0016](0016-carrusel-por-diapositiva.md) | Cada diapositiva de un carrusel se audita como un componente aparte | Aceptada |
+| [0017](0017-afiches-y-zonas-excluidas.md) | Los afiches se auditan aparte y la página excluye las zonas de sus componentes | Aceptada |
+| [0018](0018-documentos-descargables.md) | Los documentos descargables se registran sin pedirlos | Aceptada |
+| [0019](0019-clic-por-nombre-y-controles-prohibidos.md) | El clic busca por rol y nombre exacto y respeta una lista de controles prohibidos | Aceptada |
+| [0020](0020-pagina-antes-imagen-despues.md) | La página se guarda justo antes de auditarla y la imagen, después | Aceptada |
+| [0021](0021-tema-de-color-claro.md) | Auditar con el tema de color claro | Aceptada |

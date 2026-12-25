@@ -70,9 +70,13 @@ Estos nombres son definitivos. El libro los copia tal cual.
 |---|---|---|---|
 | `recorrido` | `recorrerFlujo` | Ejecuta en orden los pasos de un flujo y entrega cada estado alcanzado | T-02 (mínimo), T-05, T-08 |
 | `recorrido` | `ejecutarPaso` | Realiza la acción de un paso (navegar, hacer clic, esperar) y confirma que el estado está renderizado | T-02 (solo navegar), T-05 |
-| `captura` | `capturarEstado` | Guarda el HTML renderizado y la captura de pantalla del estado actual | T-02 (mínimo), T-05 |
+| `recorrido` | `recorrerCarrusel` | Avanza un carrusel con su control hasta procesar todas sus diapositivas y repite la que cambió mientras se procesaba | T-05 |
+| `captura` | `capturarEstado` | Guarda el HTML renderizado justo antes de auditar y la captura de pantalla después | T-02 (mínimo), T-05 |
+| `captura` | `capturarComponente` | Guarda el fragmento de HTML, la imagen y el texto alternativo de un componente | T-05 |
+| `captura` | `detectarDocumentos` | Reúne los enlaces a documentos descargables del estado, sin pedirlos al servidor | T-05 |
 | `captura` | `anonimizarCaptura` | Reemplaza datos personales en el HTML y enmascara esas zonas en la imagen, antes de guardar | T-08 |
-| `auditoria` | `auditarEstado` | Ejecuta axe-core sobre el estado actual y devuelve las violaciones | T-02 |
+| `auditoria` | `auditarEstado` | Ejecuta axe-core sobre el estado actual, sin las zonas de sus componentes, y devuelve las violaciones | T-02, T-05 |
+| `auditoria` | `auditarComponente` | Ejecuta axe-core solo sobre la zona de un componente y marca sus violaciones con su identificador | T-05 |
 | `auditoria` | `mapearCriterio` | Traduce una regla de axe-core a su criterio de éxito, su nivel y su severidad | T-02 (básico), T-05 |
 | `indicadores` | `contarViolaciones` | Cuenta violaciones por criterio, severidad, portal y flujo | T-11 |
 | `indicadores` | `calcularConformidad` | Calcula la conformidad automatizable por estado y por flujo | T-11 |
@@ -88,6 +92,8 @@ Estos nombres son definitivos. El libro los copia tal cual.
 | `correccion` | `calcularTasaCorreccion` | Calcula la tasa de corrección automática por tipo y por iteración | T-13 |
 | `informe` | `generarInforme` | Genera el informe estático por portal y por flujo | T-14 |
 
+> **Nota del 25/12/2026 (T-05).** Se agregan `recorrerCarrusel`, `capturarComponente`, `detectarDocumentos` y `auditarComponente`, y se precisan las descripciones de `capturarEstado` y `auditarEstado`. Ningún nombre anterior cambia. Motivo en los ADR 0016 a 0018 y 0020.
+
 En T-02, los módulos `indicadores`, `correccion` e `informe` existen como archivos con las funciones declaradas y sin implementar (lanzan un error «no implementado: T-NN»). No adelantes su lógica.
 
 Comandos de la línea de comandos: `auditar` (T-02), `corregir` (T-13), `informe` (T-14).
@@ -100,6 +106,8 @@ Se usa «estado» para toda página o pantalla capturada, porque en las aplicaci
 export type Portal = 'sitio-institucional' | 'ecampus' | 'uaapp-web' | 'portal-pagos';
 export type Severidad = 'critica' | 'grave' | 'moderada' | 'menor';
 export type Nivel = 'A' | 'AA';
+export type TemaColor = 'claro' | 'oscuro';
+export type TipoComponente = 'carrusel' | 'afiche';
 
 export interface Ejecucion {
   id: string;                    // fecha y hora de inicio, apta para nombre de carpeta
@@ -119,6 +127,7 @@ export interface Ejecucion {
     agenteUsuario: string;
     anchoVentana: number;
     altoVentana: number;
+    temaColor: TemaColor;        // tema pedido al navegador; siempre 'claro'
   };
 }
 
@@ -136,7 +145,26 @@ export interface EstadoCapturado {
     captura: string;             // imagen de pantalla
     axeCrudo: string;            // salida completa de axe-core, sin transformar
   };
-  violaciones: Violacion[];
+  componentes: ComponenteCapturado[];   // auditados aparte; vacio si el paso no declara ninguno
+  documentos: DocumentoDetectado[];     // enlaces a archivos, sin repetidos
+  violaciones: Violacion[];      // de la pagina y de sus componentes
+}
+
+export interface ComponenteCapturado {
+  id: string;                    // 'C1', 'N1': prefijo y orden en el documento
+  tipo: TipoComponente;
+  zona: string;                  // selector de la zona auditada
+  textosAlternativos: (string | null)[];  // uno por imagen; null si no tiene el atributo alt
+  archivos: {
+    html: string;                // fragmento de HTML del componente
+    captura: string;             // imagen del componente
+    axeCrudo: string;            // salida completa de axe-core sobre la zona
+  };
+}
+
+export interface DocumentoDetectado {
+  texto: string;                 // texto del enlace
+  direccion: string;             // sin parametros
 }
 
 export interface Violacion {
@@ -147,7 +175,7 @@ export interface Violacion {
   selector: string;
   fragmentoHtml: string;
   resumenFalla: string;
-  componente?: string;           // afiche, banner o carrusel auditado aparte (T-05)
+  componente?: string;           // identificador del componente auditado aparte: 'C1', 'N1'
 }
 ```
 
@@ -156,7 +184,9 @@ Reglas del esquema:
 - **Unidad de conteo:** un registro `Violacion` por cada nodo afectado, no por regla. El conteo por regla se deriva. Esta unidad es la que usa la tasa de corrección.
 - **Severidad:** `critical` → `critica`, `serious` → `grave`, `moderate` → `moderada`, `minor` → `menor`.
 - **Salida cruda:** además de las violaciones transformadas, se guarda la salida completa de axe-core. T-14 exige reproducir exactamente lo que axe-core reporta, y la salida cruda es la referencia.
-- **Disposición en disco:** `resultados/<idEjecucion>/ejecucion.json` y `resultados/<idEjecucion>/<flujo>/<paso>/` con `estado.json`, `pagina.html`, `captura.png` y `axe-crudo.json`.
+- **Disposición en disco:** `resultados/<idEjecucion>/ejecucion.json` y `resultados/<idEjecucion>/<flujo>/<paso>/` con `estado.json`, `pagina.html`, `captura.png` y `axe-crudo.json`. Cada componente agrega `componentes/<id>/` con `fragmento.html`, `captura.png` y `axe-crudo.json`.
+
+> **Nota del 25/12/2026 (T-05).** Cambio incompatible del esquema: `EstadoCapturado` agrega `componentes` y `documentos`, y `Ejecucion.entorno` agrega `temaColor`, los tres obligatorios. Las ejecuciones guardadas antes no los tienen. Motivo en los ADR 0016, 0017, 0018 y 0021.
 
 ## 6. Declaración de flujos
 
@@ -177,14 +207,41 @@ export interface Paso {
   descripcion: string;
   accion:
     | { tipo: 'navegar'; direccion: string }
-    | { tipo: 'clic'; selector: string }
+    | ({ tipo: 'clic' } & Control)
     | { tipo: 'esperar'; selector: string };
   esperar: { selector: string; milisegundos?: number };    // condicion de «ya renderizo»; el selector es obligatorio
-  ultimoPermitido?: boolean;     // T8, T10 y T11: no hay pasos despues de este
+  componentes?: ComponenteDeclarado[];   // se auditan aparte de la pagina
+  controlesProhibidos?: string[];        // nombres exactos que no se accionan en este estado
+  ultimoPermitido?: boolean;     // T1, T8, T10 y T11: no hay pasos despues de este
+}
+
+export interface Control {
+  rol: 'button' | 'link';
+  nombre: string;                // nombre accesible exacto
+}
+
+export type ComponenteDeclarado = CarruselDeclarado | AficheDeclarado;
+
+export interface CarruselDeclarado {
+  tipo: 'carrusel';
+  prefijo: string;               // 'C'
+  zona: string;                  // selector del carrusel completo
+  diapositiva: string;           // selector de cada diapositiva, dentro de la zona
+  avanzar: Control;              // control que muestra la siguiente
+  cantidadPrevista?: number;     // la de T-01; si difiere, se informa y no falla
+}
+
+export interface AficheDeclarado {
+  tipo: 'afiche';
+  prefijo: string;               // 'N'
+  zona: string;                  // selector que coincide con cada afiche
+  cantidadPrevista?: number;
 }
 ```
 
 > **Nota del 25/12/2026.** `esperar` y `esperar.selector` pasan a ser obligatorios: todo paso declara el elemento de contenido que prueba su renderizado. `milisegundos` sigue siendo opcional y se suma al selector, no lo reemplaza. Cambio pedido por el autor. Motivo en los ADR 0013 y 0015.
+
+> **Nota del 25/12/2026 (T-05).** La acción `clic` busca su objetivo por rol y nombre exacto, en lugar de un selector. `Paso` agrega `componentes` y `controlesProhibidos`. T1 también tiene un último paso permitido, T1-04. Motivo en los ADR 0016, 0017 y 0019.
 
 Para T-02, `flujos/sitio-institucional.ts` declara solo esto:
 
@@ -209,6 +266,8 @@ export const flujos = [
 ```
 
 El resto de los pasos de T1 y todo T2 se agregan en T-05, con la tabla real de T-01. **No inventes los pasos que faltan.**
+
+> **Nota del 25/12/2026 (T-05).** T1 y T2 ya están completos en `flujos/sitio-institucional.ts`, y T1 dejó de ser provisional. El ejemplo de arriba queda como registro de T-02.
 
 ## 7. Camino mínimo de T-02
 

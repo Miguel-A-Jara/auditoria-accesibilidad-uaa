@@ -19,10 +19,17 @@ export async function guardarEjecucion(ejecucion: Ejecucion): Promise<void> {
   await escribirJson(join(carpeta, 'ejecucion.json'), ejecucion);
 }
 
-export async function guardarEstado(estado: EstadoCapturado, axeCrudo: AxeResults): Promise<void> {
+export async function guardarEstado(
+  estado: EstadoCapturado,
+  axeCrudo: AxeResults,
+  axeCrudoPorComponente: Map<string, AxeResults> = new Map(),
+): Promise<void> {
   const carpeta = carpetaEstado(estado.idEjecucion, estado.flujo, estado.paso);
   await mkdir(carpeta, { recursive: true });
   await escribirJson(join(carpeta, estado.archivos.axeCrudo), axeCrudo);
+  for (const { id, archivos } of estado.componentes) {
+    await escribirJson(join(carpeta, archivos.axeCrudo), axeCrudoPorComponente.get(id));
+  }
   await escribirJson(join(carpeta, 'estado.json'), estado);
 }
 

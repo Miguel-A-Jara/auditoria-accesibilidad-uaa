@@ -65,7 +65,10 @@ La carpeta `resultados/` está fuera del control de versiones.
 pnpm comprobar            # formato, estilo y tipos (vp check)
 pnpm exec vp check --fix  # corrige formato y estilo
 pnpm probar               # pruebas de unidad (vp test)
+pnpm buscar-secretos      # busca claves y tokens en todos los archivos
 ```
+
+`pnpm install` activa un gancho de git que revisa cada commit y lo rechaza si contiene un secreto o archivos que no se suben. Para ver si está activo, usa `pnpm exec vp hooks status`.
 
 La cadena de herramientas es [Vite+](https://viteplus.dev/guide/), instalada como dependencia del proyecto. No hace falta instalar `vp` de forma global.
 

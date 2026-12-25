@@ -1,0 +1,12 @@
+# Rechaza el commit si incluye archivos que nunca se suben, aunque se hayan
+# agregado con «git add -f», o si secretlint detecta un secreto.
+prohibidos=$(git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR |
+  grep -iE '(^|/)\.env|^(sesiones|resultados)/|guia de tareas' || true)
+
+if [ -n "$prohibidos" ]; then
+  echo "Commit rechazado. Estos archivos no se suben al repositorio:" >&2
+  echo "$prohibidos" >&2
+  exit 1
+fi
+
+vp staged

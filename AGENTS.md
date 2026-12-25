@@ -12,6 +12,7 @@ pnpm instalar-navegador   # Chromium de la versión fijada de Playwright
 pnpm comprobar            # formato, estilo y tipos
 pnpm exec vp check --fix  # corrige formato y estilo
 pnpm probar               # pruebas de unidad
+pnpm buscar-secretos      # revisa todos los archivos con secretlint
 pnpm auditar --flujo T1   # visita el sitio real: ver «Portales»
 ```
 
@@ -73,6 +74,8 @@ Nunca incluyas secretos en un commit: contraseñas, claves de API, tokens, cooki
 
 - Las claves se leen de variables de entorno. Sus valores van en un archivo `.env`, que git ignora. En la documentación, escribe solo el nombre de la variable.
 - Antes de cada commit, revisa `git diff --cached`. Agrega los archivos por su nombre y no uses `git add -f` para saltar el `.gitignore`.
+- El gancho `.vite-hooks/pre-commit` rechaza el commit si secretlint detecta un secreto o si incluye archivos que no se suben. No lo saltes con `--no-verify` ni con `VP_GIT_HOOKS=0`, y no silencies un aviso sin que el autor lo apruebe.
+- El gancho reconoce formatos conocidos (claves de API, tokens, claves privadas). No detecta una contraseña común escrita en el código: la revisión sigue siendo necesaria.
 - Si encuentras un secreto, detente y avisa al autor sin reproducir su valor. Si ya se subió, no basta con borrarlo en otro commit: hay que revocarlo.
 
 ## Qué más no se sube

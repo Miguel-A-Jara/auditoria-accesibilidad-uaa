@@ -9,7 +9,9 @@
   "scripts": {
     "auditar": "PLAYWRIGHT_BROWSERS_PATH=0 node src/cli.ts auditar",
     "instalar-navegador": "PLAYWRIGHT_BROWSERS_PATH=0 playwright install --no-shell chromium",
+    "prepare": "vp config --no-agent",
     "comprobar": "vp check",
+    "buscar-secretos": "secretlint \"**/*\"",
     "probar": "vp test"
   },
   "dependencies": {
@@ -19,6 +21,7 @@
   },
   "devDependencies": {
     "@types/node": "26.6.12",
+    "secretlint": "15.1.0",
     "typescript": "7.1.2",
     "vite-plus": "1.12.0"
   },

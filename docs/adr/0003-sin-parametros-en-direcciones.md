@@ -1,6 +1,6 @@
 # 0003. No guardar parámetros en el campo `direccion` de `estado.json`
 
-- **Estado:** aceptada
+- **Estado:** aceptada. El [ADR 0024](0024-anonimizar-en-el-navegador.md) decide cómo anonimizar `axe-crudo.json`, salvo la dirección completa
 - **Fecha:** 2026-12-25
 - **Origen:** comentario sobre `quitarParametros` (`src/cli.ts`).
 

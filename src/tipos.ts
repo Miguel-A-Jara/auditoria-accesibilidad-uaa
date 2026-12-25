@@ -67,6 +67,6 @@ export interface Paso {
     | { tipo: 'navegar'; direccion: string }
     | { tipo: 'clic'; selector: string }
     | { tipo: 'esperar'; selector: string };
-  esperar?: { selector?: string; milisegundos?: number };
+  esperar: { selector: string; milisegundos?: number };
   ultimoPermitido?: boolean;
 }

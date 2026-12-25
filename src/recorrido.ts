@@ -32,7 +32,7 @@ export async function ejecutarPaso(pagina: Page, paso: Paso): Promise<void> {
   }
 
   await pagina.locator(selectorDeRenderizado).first().waitFor({ state: 'visible' });
-  if (paso.esperar?.milisegundos) await pausar(paso.esperar.milisegundos);
+  if (paso.esperar.milisegundos) await pausar(paso.esperar.milisegundos);
 }
 
 function exigirSelectorDeRenderizado(paso: Paso): string {

@@ -1,6 +1,6 @@
 # 0013. Cada paso declara el selector que prueba su renderizado
 
-- **Estado:** aceptada
+- **Estado:** aceptada. El [ADR 0015](0015-selector-obligatorio-en-el-tipo.md) lleva la regla al tipo `Paso` y a la definición
 - **Fecha:** 2026-12-25
 - **Origen:** [issue #1](https://github.com/Miguel-A-Jara/auditoria-accesibilidad-uaa/issues/1), sobre la espera de `ejecutarPaso` (`src/recorrido.ts`).
 

@@ -8,13 +8,13 @@ import type { Flujo, Paso } from '../src/tipos.ts';
 
 const CARPETA_FLUJOS = resolve(import.meta.dirname, '../flujos');
 
-function crearPaso(id: string, esperar?: Paso['esperar']): Paso {
+function crearPaso(id: string, esperar?: Partial<Paso['esperar']>): Paso {
   return {
     id,
     descripcion: 'Estado de prueba',
     accion: { tipo: 'navegar', direccion: 'http://localhost/' },
     ...(esperar && { esperar }),
-  };
+  } as Paso;
 }
 
 function crearFlujo(...pasos: Paso[]): Flujo {

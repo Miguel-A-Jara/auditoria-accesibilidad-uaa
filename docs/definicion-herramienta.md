@@ -179,10 +179,12 @@ export interface Paso {
     | { tipo: 'navegar'; direccion: string }
     | { tipo: 'clic'; selector: string }
     | { tipo: 'esperar'; selector: string };
-  esperar?: { selector?: string; milisegundos?: number };  // condicion de «ya renderizo»
+  esperar: { selector: string; milisegundos?: number };    // condicion de «ya renderizo»; el selector es obligatorio
   ultimoPermitido?: boolean;     // T8, T10 y T11: no hay pasos despues de este
 }
 ```
+
+> **Nota del 25/12/2026.** `esperar` y `esperar.selector` pasan a ser obligatorios: todo paso declara el elemento de contenido que prueba su renderizado. `milisegundos` sigue siendo opcional y se suma al selector, no lo reemplaza. Cambio pedido por el autor. Motivo en los ADR 0013 y 0015.
 
 Para T-02, `flujos/sitio-institucional.ts` declara solo esto:
 
@@ -199,6 +201,7 @@ export const flujos = [
         id: 'T1-01',
         descripcion: 'Portada del sitio institucional',
         accion: { tipo: 'navegar', direccion: 'https://www.uaa.edu.py/' },
+        esperar: { selector: 'main .home-news-card' },
       },
     ],
   },

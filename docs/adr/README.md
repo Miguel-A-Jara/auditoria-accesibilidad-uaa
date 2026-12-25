@@ -18,5 +18,6 @@ Un ADR aceptado no se reescribe. Si una decisión cambia, se escribe un ADR nuev
 | [0010](0010-ultimo-paso-permitido.md) | Los flujos terminan en el paso marcado como último permitido | Aceptada |
 | [0011](0011-vite-plus-core-como-vite.md) | Sustituir Vite por el núcleo de Vite+ | Aceptada |
 | [0012](0012-definicion-sin-formato.md) | No reformatear la definición de la herramienta | Aceptada |
-| [0013](0013-condicion-de-renderizado-obligatoria.md) | Cada paso declara el selector que prueba su renderizado | Aceptada |
+| [0013](0013-condicion-de-renderizado-obligatoria.md) | Cada paso declara el selector que prueba su renderizado | Aceptada; 0015 lleva la regla al tipo `Paso` |
 | [0014](0014-ubicacion-del-navegador.md) | Fijar la ubicación del navegador en `config` de `package.json` | Aceptada |
+| [0015](0015-selector-obligatorio-en-el-tipo.md) | El tipo `Paso` y la definición exigen `esperar.selector` | Aceptada |

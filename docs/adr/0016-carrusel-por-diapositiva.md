@@ -1,6 +1,6 @@
 # 0016. Cada diapositiva de un carrusel se audita como un componente aparte
 
-- **Estado:** aceptada
+- **Estado:** aceptada. El [ADR 0022](0022-controles-del-carrusel-con-la-pagina.md) reemplaza la zona que se audita en cada diapositiva y la primera consecuencia
 - **Fecha:** 2026-12-25
 - **Origen:** decisión 1 del autor para T-05. La guía de T-05 y la decisión 10 de T-01 la dejaban abierta.
 

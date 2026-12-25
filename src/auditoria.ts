@@ -1,7 +1,7 @@
 import { AxeBuilder } from '@axe-core/playwright';
-import type { AxeResults, NodeResult, Result } from 'axe-core';
+import type { AxeResults, NodeResult, Result, SerialFrameSelector } from 'axe-core';
 import type { Locator, Page } from 'playwright';
-import type { Nivel, Severidad, Violacion } from './tipos.ts';
+import type { ComponenteDeclarado, Nivel, Severidad, Violacion } from './tipos.ts';
 
 export const ETIQUETAS_AXE = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -20,25 +20,42 @@ interface ResultadoAuditoria {
   axeCrudo: AxeResults;
 }
 
+type RutaDeSelectores = [string, ...string[]];
+
 export async function auditarEstado(
   pagina: Page,
-  zonasExcluidas: string[] = [],
+  componentes: ComponenteDeclarado[] = [],
 ): Promise<ResultadoAuditoria> {
+  const calcularExclusiones = async () => {
+    const rutas = await Promise.all(
+      componentes.map((componente) =>
+        calcularSelectoresUnicos(ubicarElementos(pagina, componente)),
+      ),
+    );
+    return rutas.flat();
+  };
+
+  const exclusiones = await calcularExclusiones();
   const constructor = new AxeBuilder({ page: pagina });
-  for (const zona of zonasExcluidas) constructor.exclude(zona);
-  return ejecutarAxe(constructor);
+  for (const ruta of exclusiones) constructor.exclude(paraAxe(ruta));
+  const resultado = await ejecutarAxe(constructor);
+  if (JSON.stringify(await calcularExclusiones()) !== JSON.stringify(exclusiones)) {
+    throw new Error('los componentes cambiaron de lugar en la página mientras se auditaba');
+  }
+  return resultado;
 }
 
 export async function auditarComponente(
   zona: Locator,
   id: string,
 ): Promise<ResultadoAuditoria & { zona: string }> {
-  const selector = await calcularSelectorUnico(zona);
+  const [ruta, otra] = await calcularSelectoresUnicos(zona);
+  if (!ruta || otra) throw new Error(`el componente ${id} no corresponde a un solo elemento`);
   const { violaciones, axeCrudo } = await ejecutarAxe(
-    new AxeBuilder({ page: zona.page() }).include(selector),
+    new AxeBuilder({ page: zona.page() }).include(paraAxe(ruta)),
   );
   return {
-    zona: selector,
+    zona: ruta.join(' >>> '),
     violaciones: violaciones.map((violacion) => ({ ...violacion, componente: id })),
     axeCrudo,
   };
@@ -82,20 +99,41 @@ function unirSelector(destino: NodeResult['target']): string {
   return destino.map((parte) => (Array.isArray(parte) ? parte.join(' >>> ') : parte)).join(' | ');
 }
 
-async function calcularSelectorUnico(zona: Locator): Promise<string> {
-  return zona.evaluate((elemento) => {
-    const tramos: string[] = [];
-    for (let actual: Element | null = elemento; actual; actual = actual.parentElement) {
-      const id = actual.id && `#${CSS.escape(actual.id)}`;
-      if (id && document.querySelectorAll(id).length === 1) {
-        tramos.unshift(id);
-        break;
+function ubicarElementos(pagina: Page, componente: ComponenteDeclarado): Locator {
+  const zona = pagina.locator(componente.zona);
+  return componente.tipo === 'carrusel' ? zona.locator(componente.diapositiva) : zona;
+}
+
+function paraAxe([primero, segundo, ...resto]: RutaDeSelectores): SerialFrameSelector {
+  return segundo === undefined ? primero : { fromShadowDom: [primero, segundo, ...resto] };
+}
+
+async function calcularSelectoresUnicos(elementos: Locator): Promise<RutaDeSelectores[]> {
+  return elementos.evaluateAll((encontrados) =>
+    encontrados.map((elemento) => {
+      const tramoHasta = (raiz: Document | ShadowRoot, destino: Element): string => {
+        const tramos: string[] = [];
+        for (let actual: Element | null = destino; actual; actual = actual.parentElement) {
+          const id = actual.id && `#${CSS.escape(actual.id)}`;
+          if (id && raiz.querySelectorAll(id).length === 1) return [id, ...tramos].join(' > ');
+          const posicion = [...(actual.parentNode?.children ?? [])].indexOf(actual) + 1;
+          tramos.unshift(
+            actual === document.documentElement
+              ? actual.localName
+              : `${actual.localName}:nth-child(${posicion})`,
+          );
+        }
+        return [...(raiz instanceof ShadowRoot ? [':host'] : []), ...tramos].join(' > ');
+      };
+
+      let raiz = elemento.getRootNode() as Document | ShadowRoot;
+      const ruta: [string, ...string[]] = [tramoHasta(raiz, elemento)];
+      while (raiz instanceof ShadowRoot) {
+        const anfitrion = raiz.host;
+        raiz = anfitrion.getRootNode() as Document | ShadowRoot;
+        ruta.unshift(tramoHasta(raiz, anfitrion));
       }
-      const posicion = [...(actual.parentElement?.children ?? [actual])].indexOf(actual) + 1;
-      tramos.unshift(
-        actual.parentElement ? `${actual.localName}:nth-child(${posicion})` : actual.localName,
-      );
-    }
-    return tramos.join(' > ');
-  });
+      return ruta;
+    }),
+  );
 }

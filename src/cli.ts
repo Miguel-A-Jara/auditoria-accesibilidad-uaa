@@ -52,7 +52,6 @@ async function auditar(codigo: string, pausaMilisegundos: number): Promise<void>
   const inicio = new Date().toISOString();
   const conteo: Record<Severidad, number> = { critica: 0, grave: 0, moderada: 0, menor: 0 };
 
-  // El canal «chromium» usa el navegador completo y no su variante reducida.
   const navegador = await chromium.launch({ channel: 'chromium' });
   try {
     const contexto = await navegador.newContext({ viewport: VENTANA, locale: 'es-PY' });
@@ -78,7 +77,6 @@ async function auditar(codigo: string, pausaMilisegundos: number): Promise<void>
         altoVentana: VENTANA.height,
       },
     };
-    // Se guarda también al empezar: si algo falla, queda sin fecha de cierre.
     await guardarEjecucion(ejecucion);
 
     for await (const paso of recorrerFlujo(pagina, flujo, pausaMilisegundos)) {
@@ -118,7 +116,6 @@ async function auditar(codigo: string, pausaMilisegundos: number): Promise<void>
   }
 }
 
-/** Busca un flujo por su código en todos los archivos de la carpeta flujos/. */
 async function buscarFlujo(codigo: string): Promise<Flujo> {
   const carpeta = join(RAIZ, 'flujos');
   const archivos = (await readdir(carpeta)).filter((nombre) => nombre.endsWith('.ts'));
@@ -137,13 +134,11 @@ async function buscarFlujo(codigo: string): Promise<Flujo> {
   return flujo;
 }
 
-/** Lee la versión de un package.json, dado por su ruta o por su paquete. */
 async function leerVersion(manifiesto: string): Promise<string> {
   const ruta = createRequire(import.meta.url).resolve(manifiesto);
   return (JSON.parse(await readFile(ruta, 'utf8')) as { version: string }).version;
 }
 
-/** Los parámetros pueden identificar al alumno: solo se guardan origen y ruta. */
 function quitarParametros(direccion: string): string {
   const { origin, pathname } = new URL(direccion);
   return origin + pathname;

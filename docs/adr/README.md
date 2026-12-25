@@ -1,0 +1,20 @@
+# Registros de decisiones de arquitectura
+
+Cada archivo documenta una decisión que antes estaba escrita como comentario en el código. Se numeran en orden de registro.
+
+Un ADR aceptado no se reescribe. Si una decisión cambia, se escribe un ADR nuevo que la reemplace, y el anterior se marca como reemplazado.
+
+| Nº | Decisión | Estado |
+|---|---|---|
+| [0001](0001-chromium-completo.md) | Auditar con el Chromium completo de Playwright | Aceptada |
+| [0002](0002-registrar-ejecucion-al-empezar.md) | Registrar la ejecución al empezar y al terminar | Aceptada |
+| [0003](0003-sin-parametros-en-direcciones.md) | No guardar parámetros en el campo `direccion` de `estado.json` | Aceptada |
+| [0004](0004-dos-capas-para-datos-y-secretos.md) | Dos capas para que los datos de los portales y los secretos no entren al repositorio | Aceptada |
+| [0005](0005-error-http-aborta-el-paso.md) | Un paso con respuesta HTTP de error no se audita | Aceptada |
+| [0006](0006-recorrido-generador-con-pausa.md) | El recorrido es un generador con pausa entre pasos | Aceptada |
+| [0007](0007-etiquetas-axe-niveles-a-aa.md) | Auditar los niveles A y AA de las Pautas 2.0, 2.1 y 2.2 | Aceptada |
+| [0008](0008-formato-del-selector.md) | Formato del selector guardado | Aceptada |
+| [0009](0009-unidad-de-conteo-por-nodo.md) | Una violación por nodo afectado | Aceptada |
+| [0010](0010-ultimo-paso-permitido.md) | Los flujos terminan en el paso marcado como último permitido | Aceptada |
+| [0011](0011-vite-plus-core-como-vite.md) | Sustituir Vite por el núcleo de Vite+ | Aceptada |
+| [0012](0012-definicion-sin-formato.md) | No reformatear la definición de la herramienta | Aceptada |

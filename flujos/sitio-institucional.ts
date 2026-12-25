@@ -1,7 +1,5 @@
 import type { Flujo } from '../src/tipos.ts';
 
-// Provisional: el resto de los pasos de T1 y todo T2 se agregan en T-05, con
-// la tabla real de T-01.
 export const flujos = [
   {
     codigo: 'T1',

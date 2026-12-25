@@ -3,17 +3,19 @@ import { defineConfig } from 'vite-plus';
 export default defineConfig({
   fmt: {
     singleQuote: true,
-    // La definición es una copia fiel del documento del autor: no se reformatea.
     ignorePatterns: ['docs/**', 'resultados/**', 'sesiones/**'],
   },
   lint: {
     ignorePatterns: ['resultados/**', 'sesiones/**'],
+    jsPlugins: ['./lint/prohibir-comentarios.ts'],
     options: {
       typeAware: true,
       typeCheck: true,
     },
+    rules: {
+      'proyecto/prohibir-comentarios': ['error', { lineaBase: {} }],
+    },
   },
-  // Lo ejecuta el gancho .vite-hooks/pre-commit sobre los archivos del commit.
   staged: {
     '*': 'secretlint --no-glob --no-gitignore',
   },

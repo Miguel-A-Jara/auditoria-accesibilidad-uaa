@@ -16,5 +16,5 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": ["src", "flujos", "pruebas", "vite.config.ts"]
+  "include": ["src", "flujos", "lint", "pruebas", "vite.config.ts"]
 }

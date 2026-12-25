@@ -1,6 +1,6 @@
 # Registros de decisiones de arquitectura
 
-Cada archivo documenta una decisión que antes estaba escrita como comentario en el código. Se numeran en orden de registro.
+Cada archivo documenta una decisión. Las doce primeras estaban escritas como comentarios en el código. Se numeran en orden de registro.
 
 Un ADR aceptado no se reescribe. Si una decisión cambia, se escribe un ADR nuevo que la reemplace, y el anterior se marca como reemplazado.
 
@@ -18,3 +18,4 @@ Un ADR aceptado no se reescribe. Si una decisión cambia, se escribe un ADR nuev
 | [0010](0010-ultimo-paso-permitido.md) | Los flujos terminan en el paso marcado como último permitido | Aceptada |
 | [0011](0011-vite-plus-core-como-vite.md) | Sustituir Vite por el núcleo de Vite+ | Aceptada |
 | [0012](0012-definicion-sin-formato.md) | No reformatear la definición de la herramienta | Aceptada |
+| [0013](0013-condicion-de-renderizado-obligatoria.md) | Cada paso declara el selector que prueba su renderizado | Aceptada |

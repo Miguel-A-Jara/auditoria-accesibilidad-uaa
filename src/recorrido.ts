@@ -2,6 +2,10 @@ import { setTimeout as pausar } from 'node:timers/promises';
 import type { Page } from 'playwright';
 import type { Flujo, Paso } from './tipos.ts';
 
+export function validarFlujo(flujo: Flujo): void {
+  for (const paso of flujo.pasos) exigirSelectorDeRenderizado(paso);
+}
+
 export async function* recorrerFlujo(
   pagina: Page,
   flujo: Flujo,
@@ -17,6 +21,7 @@ export async function* recorrerFlujo(
 
 export async function ejecutarPaso(pagina: Page, paso: Paso): Promise<void> {
   const { accion } = paso;
+  const selectorDeRenderizado = exigirSelectorDeRenderizado(paso);
   if (accion.tipo !== 'navegar') {
     throw new Error(`no implementado: T-05 (acción «${accion.tipo}» del paso ${paso.id})`);
   }
@@ -26,9 +31,16 @@ export async function ejecutarPaso(pagina: Page, paso: Paso): Promise<void> {
     throw new Error(`el paso ${paso.id} respondió con el código HTTP ${respuesta.status()}`);
   }
 
-  await pagina.locator('body').waitFor({ state: 'visible' });
-  if (paso.esperar?.selector) {
-    await pagina.locator(paso.esperar.selector).first().waitFor({ state: 'visible' });
-  }
+  await pagina.locator(selectorDeRenderizado).first().waitFor({ state: 'visible' });
   if (paso.esperar?.milisegundos) await pausar(paso.esperar.milisegundos);
+}
+
+function exigirSelectorDeRenderizado(paso: Paso): string {
+  const selector = paso.esperar?.selector?.trim();
+  if (!selector) {
+    throw new Error(
+      `el paso ${paso.id} no declara «esperar.selector», la condición que prueba que el estado está renderizado`,
+    );
+  }
+  return selector;
 }

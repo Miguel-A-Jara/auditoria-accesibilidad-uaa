@@ -80,7 +80,7 @@ Refs: T-05
 
 ## Secretos
 
-Nunca incluyas secretos en un commit: contraseñas, claves de API, tokens, cookies ni sesiones de los portales. La regla vale también para pruebas, ejemplos, documentación y mensajes de commit, y aunque el repositorio sea privado: va a ser público.
+Nunca incluyas secretos en un commit: contraseñas, claves de API, tokens, cookies ni sesiones de los portales. La regla vale también para pruebas, ejemplos, documentación y mensajes de commit. El repositorio es público: todo lo que se sube queda a la vista de cualquiera desde ese momento.
 
 - Las claves se leen de variables de entorno. Sus valores van en un archivo `.env`, que git ignora. En la documentación, escribe solo el nombre de la variable.
 - Antes de cada commit, revisa `git diff --cached`. Agrega los archivos por su nombre y no uses `git add -f` para saltar el `.gitignore`.

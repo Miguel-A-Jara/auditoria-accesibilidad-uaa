@@ -12,11 +12,12 @@
 
 Dos capas:
 
-1. `.gitignore` excluye `sesiones/`, `resultados/`, `.env*` y la guía de tareas de la tesis.
-2. El gancho `.vite-hooks/pre-commit` rechaza el commit si incluye archivos con esos nombres o rutas, estén o no forzados. Después ejecuta `vp staged`, que pasa `secretlint` sobre los archivos del commit.
+1. `.gitignore` excluye `sesiones/`, `resultados/`, `.env*` y la guía de tareas de la tesis, escrita con o sin tilde.
+2. El gancho `.vite-hooks/pre-commit` rechaza el commit si la lista de archivos incluye un `.env`, un archivo dentro de una carpeta `sesiones/` o `resultados/` a cualquier profundidad, o la guía de tareas (con o sin tilde). Lo hace también con `git add -f`. Después ejecuta `vp staged`, que pasa `secretlint` sobre los archivos del commit.
 
 ## Consecuencias
 
-- Un commit no puede subir esos archivos sin saltar el gancho, algo que AGENTS.md prohíbe.
+- Un commit no puede subir esos archivos con `git add -f` sin que el gancho lo rechace. Saltar el gancho está prohibido por AGENTS.md.
+- La revisión es por nombre y ruta. Un archivo sensible con otro nombre no lo detectan ni `.gitignore` ni el gancho: nombrar bien los archivos sigue siendo responsabilidad del autor.
 - El gancho reconoce formatos conocidos de secretos (claves, tokens, claves privadas). No detecta una contraseña común escrita en el código: la revisión de cada commit sigue siendo necesaria.
-- El gancho revisa nombres de archivo, no contenido de `resultados/`. Si esa carpeta cambia de nombre, hay que actualizar el gancho.
+- El gancho revisa nombres de archivo, no contenido de `resultados/`. Si esa carpeta o la guía cambian de nombre, hay que actualizar el gancho y `.gitignore`.

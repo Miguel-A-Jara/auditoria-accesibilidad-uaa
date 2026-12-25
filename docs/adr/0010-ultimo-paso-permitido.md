@@ -6,7 +6,7 @@
 
 ## Contexto
 
-AGENTS.md prohíbe programar acciones que modifiquen datos en los portales: inscribir, pagar o enviar solicitudes. Algunos flujos (T8, T10 y T11, según la sección 6 de la definición) tienen un paso después del cual seguiría una acción de ese tipo.
+AGENTS.md prohíbe programar acciones que modifiquen datos en los portales: inscribir, pagar o enviar solicitudes. Según la sección 6 de la definición, T8, T10 y T11 tienen un último paso permitido, y no hay pasos después de él.
 
 ## Decisión
 

@@ -9,7 +9,7 @@
 
 | Tema | Decisión |
 |---|---|
-| Repositorio | GitHub, `auditoria-accesibilidad-uaa`, privado mientras dura el trabajo; pasa a público en T-24 |
+| Repositorio | GitHub, `auditoria-accesibilidad-uaa`, público desde el 25/12/2026, para permitir la revisión externa del avance. Los resultados anonimizados se publican recién en T-24 |
 | Descripción del repositorio | «Herramienta de auditoría automatizada de accesibilidad web según las Pautas de Accesibilidad para el Contenido Web (WCAG) 2.2, con propuesta de correcciones asistida por inteligencia artificial. Trabajo de Grado, Licenciatura en Ciencias Informáticas, Universidad Autónoma de Asunción.» |
 | Licencia | MIT |
 | Entorno de ejecución | Node 26, línea con soporte de largo plazo (Long-Term Support, LTS) |
@@ -20,6 +20,8 @@
 | Navegador | El Chromium que instala Playwright, con la versión fijada. No se audita con otros navegadores |
 | Idioma del código | Español sin tildes y sin «ñ» en nombres de módulos, funciones, tipos, campos y comandos. Comentarios y documentación en español normal |
 | Equipo del autor | macOS |
+
+> **Nota del 25/12/2026.** El repositorio es público desde esta fecha, por decisión del autor, para permitir la revisión externa del avance. Antes estaba previsto publicarlo en T-24. La publicación de los resultados no cambia: anonimizados y recién en T-24 (sección 8).
 
 ## 2. Uso de Vite+
 
@@ -68,6 +70,7 @@ Estos nombres son definitivos. El libro los copia tal cual.
 
 | Módulo | Función | Qué hace | Se implementa en |
 |---|---|---|---|
+| `recorrido` | `validarFlujo` | Comprueba un flujo antes de abrir el navegador: condición de renderizado en cada paso, prefijos de componentes sin repetir y ningún control prohibido entre los que acciona | T-02, T-05 |
 | `recorrido` | `recorrerFlujo` | Ejecuta en orden los pasos de un flujo y entrega cada estado alcanzado | T-02 (mínimo), T-05, T-08 |
 | `recorrido` | `ejecutarPaso` | Realiza la acción de un paso (navegar, hacer clic, esperar) y confirma que el estado está renderizado | T-02 (solo navegar), T-05 |
 | `recorrido` | `recorrerCarrusel` | Avanza un carrusel con su control hasta procesar todas sus diapositivas y repite la que cambió mientras se procesaba | T-05 |
@@ -93,6 +96,8 @@ Estos nombres son definitivos. El libro los copia tal cual.
 | `informe` | `generarInforme` | Genera el informe estático por portal y por flujo | T-14 |
 
 > **Nota del 25/12/2026 (T-05).** Se agregan `recorrerCarrusel`, `capturarComponente`, `detectarDocumentos` y `auditarComponente`, y se precisan las descripciones de `capturarEstado` y `auditarEstado`. Ningún nombre anterior cambia. Motivo en los ADR 0016 a 0018 y 0020.
+
+> **Nota del 25/12/2026 (revisión de T-05).** Se agrega `validarFlujo`, que ya existía en el código. Motivo en los ADR 0013 y 0019.
 
 En T-02, los módulos `indicadores`, `correccion` e `informe` existen como archivos con las funciones declaradas y sin implementar (lanzan un error «no implementado: T-NN»). No adelantes su lógica.
 
@@ -300,7 +305,7 @@ Qué hace, en orden:
 
 **Autor**
 
-1. Crear en GitHub el repositorio privado `auditoria-accesibilidad-uaa`, vacío, con la descripción de la sección 1.
+1. Crear en GitHub el repositorio público `auditoria-accesibilidad-uaa`, vacío, con la descripción de la sección 1.
 2. Clonarlo y copiar este archivo a `docs/definicion-herramienta.md`.
 3. Abrir Claude Code en la carpeta y pedir la implementación de T-02 según este archivo y la guía.
 4. Ejecutar `pnpm auditar --flujo T1` y revisar la carpeta de resultados.

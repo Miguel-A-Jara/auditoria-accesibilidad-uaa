@@ -6,7 +6,7 @@ Un ADR aceptado no se reescribe. Si una decisión cambia, se escribe un ADR nuev
 
 | Nº | Decisión | Estado |
 |---|---|---|
-| [0001](0001-chromium-completo.md) | Auditar con el Chromium completo de Playwright | Aceptada |
+| [0001](0001-chromium-completo.md) | Auditar con el Chromium completo de Playwright | Aceptada; 0014 reemplaza cómo se fija la ubicación |
 | [0002](0002-registrar-ejecucion-al-empezar.md) | Registrar la ejecución al empezar y al terminar | Aceptada |
 | [0003](0003-sin-parametros-en-direcciones.md) | No guardar parámetros en el campo `direccion` de `estado.json` | Aceptada |
 | [0004](0004-dos-capas-para-datos-y-secretos.md) | Dos capas para que los datos de los portales y los secretos no entren al repositorio | Aceptada |
@@ -19,3 +19,4 @@ Un ADR aceptado no se reescribe. Si una decisión cambia, se escribe un ADR nuev
 | [0011](0011-vite-plus-core-como-vite.md) | Sustituir Vite por el núcleo de Vite+ | Aceptada |
 | [0012](0012-definicion-sin-formato.md) | No reformatear la definición de la herramienta | Aceptada |
 | [0013](0013-condicion-de-renderizado-obligatoria.md) | Cada paso declara el selector que prueba su renderizado | Aceptada |
+| [0014](0014-ubicacion-del-navegador.md) | Fijar la ubicación del navegador en `config` de `package.json` | Aceptada |

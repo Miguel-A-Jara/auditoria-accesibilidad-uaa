@@ -7,8 +7,8 @@
   "author": "Miguel Ángel Jara Acuña",
   "type": "module",
   "scripts": {
-    "auditar": "PLAYWRIGHT_BROWSERS_PATH=0 node src/cli.ts auditar",
-    "instalar-navegador": "PLAYWRIGHT_BROWSERS_PATH=0 playwright install --no-shell chromium",
+    "auditar": "node src/cli.ts auditar",
+    "instalar-navegador": "playwright install --no-shell chromium",
     "prepare": "vp config --no-agent",
     "comprobar": "vp check",
     "buscar-secretos": "secretlint \"**/*\"",
@@ -24,6 +24,9 @@
     "secretlint": "15.1.0",
     "typescript": "7.1.2",
     "vite-plus": "1.12.0"
+  },
+  "config": {
+    "playwright_browsers_path": "0"
   },
   "devEngines": {
     "packageManager": {

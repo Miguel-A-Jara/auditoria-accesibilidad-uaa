@@ -1,6 +1,6 @@
 # 0001. Auditar con el Chromium completo de Playwright
 
-- **Estado:** aceptada
+- **Estado:** aceptada. El [ADR 0014](0014-ubicacion-del-navegador.md) reemplaza la forma de fijar la ubicación del navegador
 - **Fecha:** 2026-12-25
 - **Origen:** comentario sobre el lanzamiento del navegador en `auditar` (`src/cli.ts`).
 

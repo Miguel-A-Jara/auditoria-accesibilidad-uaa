@@ -4,7 +4,6 @@ import type { Locator, Page } from 'playwright';
 import type { ComponenteCapturado, DocumentoDetectado, EstadoCapturado } from './tipos.ts';
 
 const EXTENSION_DE_DOCUMENTO = /\.(pdf|docx?|xlsx?|pptx?|od[tsp]|rtf|csv|zip|rar|7z)$/i;
-const LIMITE_IMAGEN_DE_COMPONENTE = 3000;
 
 export async function capturarEstado<T>(
   pagina: Page,
@@ -41,10 +40,7 @@ export async function capturarComponente<T>(
   }));
   await writeFile(join(carpetaEstado, archivos.html), html);
   const auditoria = await auditar();
-  await componente.screenshot({
-    path: join(carpetaEstado, archivos.captura),
-    timeout: LIMITE_IMAGEN_DE_COMPONENTE,
-  });
+  await guardarImagen(componente, join(carpetaEstado, archivos.captura));
   return { archivos, textosAlternativos, auditoria };
 }
 
@@ -66,6 +62,14 @@ export async function detectarDocumentos(pagina: Page): Promise<DocumentoDetecta
     documentos.set(JSON.stringify(documento), documento);
   }
   return [...documentos.values()];
+}
+
+async function guardarImagen(componente: Locator, ruta: string): Promise<void> {
+  const zona = await componente.evaluate((elemento) => {
+    const { x, y, width, height } = elemento.getBoundingClientRect();
+    return { x: x + scrollX, y: y + scrollY, width, height };
+  });
+  await componente.page().screenshot({ path: ruta, fullPage: true, clip: zona });
 }
 
 export function anonimizarCaptura(): never {

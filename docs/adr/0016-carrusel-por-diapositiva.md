@@ -10,6 +10,8 @@ La portada (T1-01) tiene un carrusel que avanza solo. axe-core no evalúa la may
 
 En la ejecución exploratoria del 2026-12-25, el carrusel cambió cada cinco segundos. Durante la transición, de unos 600 ms, hay dos diapositivas visibles a la vez.
 
+El sitio oculta las diapositivas inactivas con `visibility: hidden`, no con `display: none`. Además, cada diapositiva empieza 10 píxeles a la izquierda del borde de la página. La captura de un elemento de Playwright no admite ese origen negativo y devuelve otra zona de la página.
+
 ## Decisión
 
 - El paso declara el carrusel: su zona, el selector de las diapositivas y el control que avanza, por rol y nombre exacto. En la portada es «Next».
@@ -20,6 +22,7 @@ En la ejecución exploratoria del 2026-12-25, el carrusel cambió cada cinco seg
 - Una diapositiva se procesa solo cuando es la única visible y terminó su transición. Si al terminar ya no lo es, el resultado se descarta y se repite cuando vuelve a mostrarse.
 - El recorrido admite cinco intentos por diapositiva. Si no alcanza, la ejecución termina con error.
 - Si la cantidad difiere de `cantidadPrevista`, la herramienta lo informa y sigue.
+- La imagen de un componente se recorta de la captura de la página completa, limitada a los bordes de la página.
 
 ## Consecuencias
 

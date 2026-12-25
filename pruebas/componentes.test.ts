@@ -231,6 +231,27 @@ describe('captura', () => {
     expect((await stat(join(carpeta, archivos.captura))).size).toBeGreaterThan(0);
   });
 
+  it('encuadra un componente que empieza fuera del borde de la página', async () => {
+    await pagina.setContent(`<body style="margin: 0"><div style="height: 170px; background: red"></div>
+      <div id="franja" style="margin-left: -10px; width: 100%; height: 100px; background: blue"></div>`);
+    const { archivos } = await capturarComponente(
+      pagina.locator('#franja'),
+      carpeta,
+      'C1',
+      async () => {},
+    );
+    const imagen = await readFile(join(carpeta, archivos.captura), 'base64');
+    const { ancho, alto, esquinas } = await pagina.evaluate(async (datos) => {
+      const mapa = await createImageBitmap(await (await fetch(datos)).blob());
+      const lienzo = new OffscreenCanvas(mapa.width, mapa.height).getContext('2d')!;
+      lienzo.drawImage(mapa, 0, 0);
+      const color = (y: number) => [...lienzo.getImageData(5, y, 1, 1).data].join();
+      return { ancho: mapa.width, alto: mapa.height, esquinas: [color(0), color(mapa.height - 1)] };
+    }, `data:image/png;base64,${imagen}`);
+    expect(esquinas).toEqual(['0,0,255,255', '0,0,255,255']);
+    expect({ ancho, alto }).toEqual({ ancho: 1270, alto: 100 });
+  });
+
   it('distingue una imagen sin atributo alt de una con alt vacío', async () => {
     await pagina.addStyleTag({ content: '.diapositiva { display: block !important }' });
     const { textosAlternativos } = await capturarComponente(

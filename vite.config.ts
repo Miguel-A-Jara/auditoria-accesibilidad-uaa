@@ -7,9 +7,13 @@ export default defineConfig({
   },
   lint: {
     ignorePatterns: ['resultados/**', 'sesiones/**'],
+    jsPlugins: ['./lint/prohibir-comentarios.ts'],
     options: {
       typeAware: true,
       typeCheck: true,
+    },
+    rules: {
+      'proyecto/prohibir-comentarios': ['error', { lineaBase: {} }],
     },
   },
   staged: {

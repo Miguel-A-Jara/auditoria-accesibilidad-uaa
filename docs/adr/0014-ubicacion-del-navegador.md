@@ -19,6 +19,7 @@ El navegador sigue dentro de `node_modules`, como decide el ADR 0001. Solo cambi
 ## Consecuencias
 
 - `pnpm instalar-navegador` y `pnpm auditar` leen el mismo valor, sin depender de la shell.
-- El valor llega solo a través de los scripts de pnpm, igual que antes. Con `node src/cli.ts` directo, Playwright busca el navegador en su carpeta predeterminada.
+- `auditar` e `instalar-navegador` se ejecutan solo con pnpm. `vp run` y `node --run` no definen la variable, así que Playwright usa su carpeta predeterminada, fuera de `node_modules`. Antes, con el valor en línea, los tres usaban `node_modules`. Se acepta porque los comandos documentados usan pnpm.
+- Si se instala con pnpm y se audita con `vp run` o `node --run`, la auditoría no arranca, salvo que el navegador también esté en la carpeta predeterminada. Con `node src/cli.ts` directo pasa lo mismo, igual que antes.
 - Si `PLAYWRIGHT_BROWSERS_PATH` está definida en el entorno, tiene prioridad sobre `package.json`. Antes, el valor en línea la reemplazaba. Hay que instalar y auditar con el mismo entorno.
 - Al actualizar Playwright o pnpm hay que comprobar que sigan leyendo y definiendo esa variable.

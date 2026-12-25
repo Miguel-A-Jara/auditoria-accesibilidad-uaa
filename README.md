@@ -28,6 +28,8 @@ pnpm instalar-navegador
 
 El último comando descarga el Chromium que corresponde a la versión fijada de Playwright. Queda dentro de `node_modules/`, así que hay que repetirlo si borras esa carpeta.
 
+Ejecuta `instalar-navegador` y `auditar` siempre con `pnpm`. Con `vp run` o `node --run`, Playwright busca el navegador en otra carpeta ([ADR 0014](docs/adr/0014-ubicacion-del-navegador.md)).
+
 ## Cómo ejecutar
 
 ```bash

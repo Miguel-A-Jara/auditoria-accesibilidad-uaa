@@ -4,7 +4,7 @@ Herramienta de línea de comandos que audita la accesibilidad de los portales es
 
 Es el artefacto del Trabajo de Grado de Miguel Ángel Jara Acuña, Licenciatura en Ciencias Informáticas.
 
-**Estado actual:** camino mínimo. Audita la portada del sitio institucional (flujo T1, provisional). Los indicadores, la propuesta de correcciones y el informe están declarados, pero sin implementar.
+**Estado actual:** recorre y audita los dos flujos públicos del sitio institucional, T1 y T2. Los flujos con inicio de sesión todavía no están declarados. Los indicadores, la propuesta de correcciones y el informe están declarados, pero sin implementar.
 
 La herramienta solo lee: no realiza acciones que modifiquen datos en los portales.
 
@@ -34,14 +34,20 @@ Ejecuta `instalar-navegador` y `auditar` siempre con `pnpm`. Con `vp run` o `nod
 
 ```bash
 pnpm auditar --flujo T1
+pnpm auditar --flujo T2
 ```
+
+| Flujo | Qué recorre                                                                                         |
+| ----- | --------------------------------------------------------------------------------------------------- |
+| `T1`  | Portada, listado de carreras, ficha de una carrera y ventana «Inscríbete ahora», sin enviarla       |
+| `T2`  | Servicios en línea, atención al estudiante, instructivos, formularios y solicitudes, medios de pago |
 
 | Opción    | Qué hace                                            | Valor por defecto |
 | --------- | --------------------------------------------------- | ----------------- |
 | `--flujo` | Código del flujo que se audita. Es obligatoria.     |                   |
 | `--pausa` | Pausa entre un paso y el siguiente, en milisegundos | 2000              |
 
-Al terminar, muestra la cantidad de violaciones por severidad y la carpeta de resultados.
+En cada paso muestra la cantidad de violaciones, de componentes y de documentos. Si la cantidad de componentes difiere de la prevista, avisa y sigue. Al terminar, muestra la cantidad de violaciones por severidad y la carpeta de resultados.
 
 ## Dónde queda la salida
 
@@ -51,11 +57,21 @@ Cada ejecución crea una carpeta con su fecha y hora de inicio, en tiempo univer
 resultados/<idEjecucion>/
 ├── ejecucion.json            versiones, entorno, fechas y reglas activadas
 └── T1/T1-01/
-    ├── estado.json           datos del estado y sus violaciones, una por nodo afectado
-    ├── pagina.html           HTML renderizado
-    ├── captura.png           imagen de la página completa
-    └── axe-crudo.json        salida completa de axe-core, sin transformar
+    ├── estado.json           datos del estado, componentes, documentos y violaciones
+    ├── pagina.html           HTML renderizado, guardado justo antes de auditar
+    ├── captura.png           imagen de la página completa, tomada después
+    ├── axe-crudo.json        salida completa de axe-core, sin transformar
+    └── componentes/C1/       uno por diapositiva (C1, C2...) y por afiche (N1, N2...)
+        ├── fragmento.html
+        ├── captura.png
+        └── axe-crudo.json
 ```
+
+En `estado.json`:
+
+- `violaciones` tiene un registro por nodo afectado. Las de un componente llevan su identificador en `componente`; la auditoría de la página excluye esas zonas.
+- `componentes` lista las diapositivas y los afiches auditados aparte, con los textos alternativos de sus imágenes.
+- `documentos` lista los enlaces a archivos, con su texto y su dirección. La herramienta no los descarga.
 
 Si `finalizadaEn` es nulo en `ejecucion.json`, la ejecución no terminó.
 
@@ -66,7 +82,7 @@ La carpeta `resultados/` está fuera del control de versiones.
 ```bash
 pnpm comprobar            # formato, estilo y tipos (vp check)
 pnpm exec vp check --fix  # corrige formato y estilo
-pnpm probar               # pruebas de unidad (vp test)
+pnpm probar               # pruebas (vp test); usan el Chromium instalado, sin red
 pnpm buscar-secretos      # busca claves y tokens en todos los archivos
 ```
 
@@ -74,7 +90,7 @@ pnpm buscar-secretos      # busca claves y tokens en todos los archivos
 
 La cadena de herramientas es [Vite+](https://viteplus.dev/guide/), instalada como dependencia del proyecto. No hace falta instalar `vp` de forma global.
 
-Los flujos se declaran como datos en `flujos/`; agregar uno no requiere cambiar `src/`. Cada paso debe declarar en `esperar.selector` un elemento del contenido real que tiene que estar visible antes de auditar; sin él, el flujo no se ejecuta ([ADR 0013](docs/adr/0013-condicion-de-renderizado-obligatoria.md)). Los módulos, los tipos y las decisiones de diseño están en [docs/definicion-herramienta.md](docs/definicion-herramienta.md).
+Los flujos se declaran como datos en `flujos/`; agregar uno no requiere cambiar `src/`. Cada paso debe declarar en `esperar.selector` un elemento del contenido real que tiene que estar visible antes de auditar; sin él, el flujo no se ejecuta ([ADR 0013](docs/adr/0013-condicion-de-renderizado-obligatoria.md)). Un paso también puede declarar `componentes`, que se auditan aparte, y `controlesProhibidos`, los nombres exactos de los controles que la herramienta se niega a accionar ([ADR 0019](docs/adr/0019-clic-por-nombre-y-controles-prohibidos.md)). Los módulos, los tipos y las decisiones de diseño están en [docs/definicion-herramienta.md](docs/definicion-herramienta.md).
 
 ## Licencia
 

@@ -1,6 +1,8 @@
 export type Portal = 'sitio-institucional' | 'ecampus' | 'uaapp-web' | 'portal-pagos';
 export type Severidad = 'critica' | 'grave' | 'moderada' | 'menor';
 export type Nivel = 'A' | 'AA';
+export type TemaColor = 'claro' | 'oscuro';
+export type TipoComponente = 'carrusel' | 'afiche';
 
 export interface Ejecucion {
   id: string;
@@ -20,6 +22,7 @@ export interface Ejecucion {
     agenteUsuario: string;
     anchoVentana: number;
     altoVentana: number;
+    temaColor: TemaColor;
   };
 }
 
@@ -37,7 +40,26 @@ export interface EstadoCapturado {
     captura: string;
     axeCrudo: string;
   };
+  componentes: ComponenteCapturado[];
+  documentos: DocumentoDetectado[];
   violaciones: Violacion[];
+}
+
+export interface ComponenteCapturado {
+  id: string;
+  tipo: TipoComponente;
+  zona: string;
+  textosAlternativos: (string | null)[];
+  archivos: {
+    html: string;
+    captura: string;
+    axeCrudo: string;
+  };
+}
+
+export interface DocumentoDetectado {
+  texto: string;
+  direccion: string;
 }
 
 export interface Violacion {
@@ -65,8 +87,33 @@ export interface Paso {
   descripcion: string;
   accion:
     | { tipo: 'navegar'; direccion: string }
-    | { tipo: 'clic'; selector: string }
+    | ({ tipo: 'clic' } & Control)
     | { tipo: 'esperar'; selector: string };
   esperar: { selector: string; milisegundos?: number };
+  componentes?: ComponenteDeclarado[];
+  controlesProhibidos?: string[];
   ultimoPermitido?: boolean;
+}
+
+export interface Control {
+  rol: 'button' | 'link';
+  nombre: string;
+}
+
+export type ComponenteDeclarado = CarruselDeclarado | AficheDeclarado;
+
+export interface CarruselDeclarado {
+  tipo: 'carrusel';
+  prefijo: string;
+  zona: string;
+  diapositiva: string;
+  avanzar: Control;
+  cantidadPrevista?: number;
+}
+
+export interface AficheDeclarado {
+  tipo: 'afiche';
+  prefijo: string;
+  zona: string;
+  cantidadPrevista?: number;
 }

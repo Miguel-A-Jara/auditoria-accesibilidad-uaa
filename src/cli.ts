@@ -4,20 +4,33 @@ import { release, type } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { chromium } from 'playwright';
+import type { AxeResults } from 'axe-core';
+import { chromium, type Locator, type Page } from 'playwright';
 import {
   carpetaEjecucion,
   carpetaEstado,
   guardarEjecucion,
   guardarEstado,
 } from './almacenamiento.ts';
-import { auditarEstado, ETIQUETAS_AXE } from './auditoria.ts';
-import { capturarEstado } from './captura.ts';
-import { recorrerFlujo, validarFlujo } from './recorrido.ts';
-import type { Ejecucion, Flujo, Severidad } from './tipos.ts';
+import { auditarComponente, auditarEstado, ETIQUETAS_AXE } from './auditoria.ts';
+import { capturarComponente, capturarEstado, detectarDocumentos } from './captura.ts';
+import { recorrerCarrusel, recorrerFlujo, validarFlujo } from './recorrido.ts';
+import type {
+  ComponenteCapturado,
+  ComponenteDeclarado,
+  Ejecucion,
+  EstadoCapturado,
+  Flujo,
+  Paso,
+  Severidad,
+  TemaColor,
+  Violacion,
+} from './tipos.ts';
 
 const RAIZ = resolve(import.meta.dirname, '..');
 const VENTANA = { width: 1366, height: 768 };
+const TEMA_COLOR: TemaColor = 'claro';
+const TEMAS_DEL_NAVEGADOR = { claro: 'light', oscuro: 'dark' } as const;
 const PAUSA_PREDETERMINADA = 2000;
 const USO = 'Uso: pnpm auditar --flujo <código> [--pausa <milisegundos>]';
 
@@ -54,7 +67,11 @@ async function auditar(codigo: string, pausaMilisegundos: number): Promise<void>
 
   const navegador = await chromium.launch({ channel: 'chromium' });
   try {
-    const contexto = await navegador.newContext({ viewport: VENTANA, locale: 'es-PY' });
+    const contexto = await navegador.newContext({
+      viewport: VENTANA,
+      locale: 'es-PY',
+      colorScheme: TEMAS_DEL_NAVEGADOR[TEMA_COLOR],
+    });
     const pagina = await contexto.newPage();
 
     const ejecucion: Ejecucion = {
@@ -75,32 +92,18 @@ async function auditar(codigo: string, pausaMilisegundos: number): Promise<void>
         agenteUsuario: await pagina.evaluate<string>('navigator.userAgent'),
         anchoVentana: VENTANA.width,
         altoVentana: VENTANA.height,
+        temaColor: TEMA_COLOR,
       },
     };
     await guardarEjecucion(ejecucion);
 
     for await (const paso of recorrerFlujo(pagina, flujo, pausaMilisegundos)) {
       console.log(`Auditando ${paso.id}: ${paso.descripcion}`);
-      const capturadoEn = new Date().toISOString();
-      const { violaciones, axeCrudo } = await auditarEstado(pagina);
-      const carpeta = carpetaEstado(ejecucion.id, flujo.codigo, paso.id);
-      const archivos = await capturarEstado(pagina, carpeta);
-      await guardarEstado(
-        {
-          idEjecucion: ejecucion.id,
-          portal: flujo.portal,
-          flujo: flujo.codigo,
-          paso: paso.id,
-          descripcion: paso.descripcion,
-          direccion: quitarParametros(pagina.url()),
-          requiereSesion: flujo.requiereSesion,
-          capturadoEn,
-          archivos: { ...archivos, axeCrudo: 'axe-crudo.json' },
-          violaciones,
-        },
-        axeCrudo,
+      const estado = await auditarPaso(pagina, flujo, paso, ejecucion.id);
+      console.log(
+        `  ${estado.violaciones.length} violaciones, ${estado.componentes.length} componentes, ${estado.documentos.length} documentos`,
       );
-      for (const { severidad } of violaciones) conteo[severidad] += 1;
+      for (const { severidad } of estado.violaciones) conteo[severidad] += 1;
     }
 
     ejecucion.finalizadaEn = new Date().toISOString();
@@ -114,6 +117,104 @@ async function auditar(codigo: string, pausaMilisegundos: number): Promise<void>
   } finally {
     await navegador.close();
   }
+}
+
+async function auditarPaso(
+  pagina: Page,
+  flujo: Flujo,
+  paso: Paso,
+  idEjecucion: string,
+): Promise<EstadoCapturado> {
+  const carpeta = carpetaEstado(idEjecucion, flujo.codigo, paso.id);
+  const declarados = paso.componentes ?? [];
+  const documentos = await detectarDocumentos(pagina);
+  const capturadoEn = new Date().toISOString();
+  const { archivos, auditoria } = await capturarEstado(pagina, carpeta, () =>
+    auditarEstado(
+      pagina,
+      declarados.map(({ zona }) => zona),
+    ),
+  );
+
+  const auditados: ComponenteAuditado[] = [];
+  for (const declarado of declarados) {
+    const encontrados = await auditarComponentes(pagina, paso, declarado, carpeta);
+    informarDiferencia(declarado, encontrados.length);
+    auditados.push(...encontrados);
+  }
+
+  const estado: EstadoCapturado = {
+    idEjecucion,
+    portal: flujo.portal,
+    flujo: flujo.codigo,
+    paso: paso.id,
+    descripcion: paso.descripcion,
+    direccion: quitarParametros(pagina.url()),
+    requiereSesion: flujo.requiereSesion,
+    capturadoEn,
+    archivos: { ...archivos, axeCrudo: 'axe-crudo.json' },
+    componentes: auditados.map(({ componente }) => componente),
+    documentos,
+    violaciones: [auditoria, ...auditados].flatMap(({ violaciones }) => violaciones),
+  };
+  await guardarEstado(
+    estado,
+    auditoria.axeCrudo,
+    new Map(auditados.map(({ componente, axeCrudo }) => [componente.id, axeCrudo])),
+  );
+  return estado;
+}
+
+interface ComponenteAuditado {
+  componente: ComponenteCapturado;
+  violaciones: Violacion[];
+  axeCrudo: AxeResults;
+}
+
+async function auditarComponentes(
+  pagina: Page,
+  paso: Paso,
+  declarado: ComponenteDeclarado,
+  carpeta: string,
+): Promise<ComponenteAuditado[]> {
+  const zonas = pagina.locator(declarado.zona);
+  const auditar = async (elemento: Locator, zona: Locator, indice: number) => {
+    const id = `${declarado.prefijo}${indice + 1}`;
+    const { archivos, textosAlternativos, auditoria } = await capturarComponente(
+      elemento,
+      carpeta,
+      id,
+      () => auditarComponente(zona, id),
+    );
+    const { zona: selector, violaciones, axeCrudo } = auditoria;
+    const componente: ComponenteCapturado = {
+      id,
+      tipo: declarado.tipo,
+      zona: selector,
+      textosAlternativos,
+      archivos: { ...archivos, axeCrudo: `componentes/${id}/axe-crudo.json` },
+    };
+    return { componente, violaciones, axeCrudo };
+  };
+
+  if (declarado.tipo === 'carrusel') {
+    return recorrerCarrusel(pagina, declarado, paso.controlesProhibidos, (diapositiva, indice) =>
+      auditar(diapositiva, zonas, indice),
+    );
+  }
+  const auditados: ComponenteAuditado[] = [];
+  for (const [indice, afiche] of (await zonas.all()).entries()) {
+    auditados.push(await auditar(afiche, afiche, indice));
+  }
+  return auditados;
+}
+
+function informarDiferencia(declarado: ComponenteDeclarado, cantidad: number): void {
+  const { cantidadPrevista, tipo, prefijo } = declarado;
+  if (cantidadPrevista === undefined || cantidadPrevista === cantidad) return;
+  console.warn(
+    `  Aviso: se encontraron ${cantidad} componentes ${prefijo} (${tipo}) y estaban previstos ${cantidadPrevista}`,
+  );
 }
 
 async function buscarFlujo(codigo: string): Promise<Flujo> {

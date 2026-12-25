@@ -13,7 +13,7 @@ import {
 } from './almacenamiento.ts';
 import { auditarEstado, ETIQUETAS_AXE } from './auditoria.ts';
 import { capturarEstado } from './captura.ts';
-import { recorrerFlujo } from './recorrido.ts';
+import { recorrerFlujo, validarFlujo } from './recorrido.ts';
 import type { Ejecucion, Flujo, Severidad } from './tipos.ts';
 
 const RAIZ = resolve(import.meta.dirname, '..');
@@ -131,6 +131,7 @@ async function buscarFlujo(codigo: string): Promise<Flujo> {
     throw new Error(`el flujo «${codigo}» no está declarado. Disponibles: ${codigos}`);
   }
   if (repetido) throw new Error(`el flujo «${codigo}» está declarado más de una vez`);
+  validarFlujo(flujo);
   return flujo;
 }
 

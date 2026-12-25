@@ -12,6 +12,7 @@ export const flujos = [
         id: 'T1-01',
         descripcion: 'Portada del sitio institucional',
         accion: { tipo: 'navegar', direccion: 'https://www.uaa.edu.py/' },
+        esperar: { selector: 'main .home-news-card' },
       },
     ],
   },

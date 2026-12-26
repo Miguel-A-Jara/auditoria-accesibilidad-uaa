@@ -40,10 +40,10 @@ auditoria-accesibilidad-uaa/
 ├── docs/
 │   └── definicion-herramienta.md      este archivo
 ├── flujos/
-│   ├── sitio-institucional.ts         flujos declarados como datos (T-05 y T-08 agregan archivos)
-│   ├── ecampus.ts                     sesión del portal (T-08)
-│   ├── uaapp-web.ts                   sesión del portal (T-08)
-│   └── portal-pagos.ts                sesión del portal (T-08)
+│   ├── sitio-institucional.ts         T1 y T2 (T-05), y las zonas de T2-02 (T-08)
+│   ├── ecampus.ts                     sesión, zonas y flujos T3 a T5 (T-08)
+│   ├── uaapp-web.ts                   sesión, zonas y flujos T6 a T10 (T-08)
+│   └── portal-pagos.ts                sesión, zonas y flujo T11, sin T11-04 (T-08)
 ├── src/
 │   ├── cli.ts                         punto de entrada de la línea de comandos
 │   ├── tipos.ts                       tipos compartidos (sección 5)
@@ -358,6 +358,10 @@ Cada archivo de `flujos/` corresponde a un portal y puede exportar `flujos`, `se
 > **Nota del 26/12/2026 (T-08, anonimización).** Se agregan `AnonimizacionDeclarada`, `ZonaPersonal`, `DatoDeSesion`, `ValorDeclarado` y `OrigenDelValor`, y la regla de los controles dentro de una zona. Las zonas reales se declaran con los flujos de cada portal. Los flujos T1 y T2 no cambian. Motivo en el ADR 0030.
 
 > **Nota del 26/12/2026 (T-08, flujos).** `SesionDeclarada.cierre` agrega `ventana`, opcional: una ventana que tapa el control de cierre y el control que la cierra. La usa T11-03. Motivo en el ADR 0036.
+>
+> La espera de `esperar.selector` se cumple con cualquier elemento visible que coincida, no con el primero del documento. Motivo en el ADR 0034.
+>
+> Quedan declarados T3 a T11, salvo T11-04, que necesita una cuota pendiente, y las zonas de T2-02. Los pasos de T1 y T2 no cambian.
 
 Para T-02, `flujos/sitio-institucional.ts` declara solo esto:
 

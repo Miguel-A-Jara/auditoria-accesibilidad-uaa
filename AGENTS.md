@@ -84,7 +84,7 @@ Refs: T-05
 
 Nunca incluyas secretos en un commit: contraseñas, claves de API, tokens, cookies ni sesiones de los portales. La regla vale también para pruebas, ejemplos, documentación y mensajes de commit. El repositorio es público: todo lo que se sube queda a la vista de cualquiera desde ese momento.
 
-- Las claves se leen de variables de entorno. Sus valores van en un archivo `.env`, que git ignora. En la documentación, escribe solo el nombre de la variable.
+- Las claves se leen de variables de entorno. Sus valores van en un archivo `.env`, que git ignora. `.env.example` sí se sube: lleva los nombres de las variables, nunca un valor. En la documentación, escribe solo el nombre de la variable.
 - Antes de cada commit, revisa `git diff --cached`. Agrega los archivos por su nombre y no uses `git add -f` para saltar el `.gitignore`.
 - El gancho `.vite-hooks/pre-commit` rechaza el commit si secretlint detecta un secreto o si incluye archivos que no se suben. No lo saltes con `--no-verify` ni con `VP_GIT_HOOKS=0`, y no silencies un aviso sin que el autor lo apruebe.
 - El gancho reconoce formatos conocidos (claves de API, tokens, claves privadas). No detecta una contraseña común escrita en el código: la revisión sigue siendo necesaria.

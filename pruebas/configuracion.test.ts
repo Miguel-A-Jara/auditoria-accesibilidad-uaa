@@ -1,7 +1,8 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { PassThrough } from 'node:stream';
+import { parseEnv } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
 import { leerConfiguracion, ocultarValores, type Variable } from '../src/configuracion.ts';
 
@@ -98,6 +99,15 @@ describe('leerConfiguracion', () => {
     await expect.poll(leer).toContain('(no se muestra): ');
     cancelar(interactiva.entrada);
     await resultado;
+  });
+});
+
+describe('.env.example', () => {
+  it('nombra todas las variables y no tiene ningún valor', async () => {
+    const ejemplo = await readFile(resolve(import.meta.dirname, '../.env.example'), 'utf8');
+    const variables = Object.entries(parseEnv(ejemplo));
+    expect(variables.map(([nombre]) => nombre).sort()).toEqual(TODAS.toSorted());
+    expect(variables.filter(([, valor]) => valor).map(([nombre]) => nombre)).toEqual([]);
   });
 });
 

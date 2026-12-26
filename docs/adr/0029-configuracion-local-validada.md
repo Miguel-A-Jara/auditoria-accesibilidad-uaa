@@ -13,6 +13,7 @@ Un mensaje de error puede mostrarlos sin que el código lo pida. Se comprobó co
 ## Decisión
 
 - Hay tres variables: `UAA_USUARIO`, `UAA_CONTRASENA` y `UAA_CURSO_ID`. Se leen del archivo `.env` y del entorno, que tiene prioridad si no está vacío.
+- `.env.example` nombra las tres, sin valores, y se sube al repositorio. Es la única excepción a `.env*` en `.gitignore` y en el gancho (ADR 0004). Una prueba falla si le falta una variable o si tiene un valor.
 - Se validan con zod 4.6.7, fijada de forma exacta. Los mensajes nombran la variable y el problema, no el valor.
 - Solo se exigen las que usan los flujos elegidos. T1 y T2 no necesitan ninguna.
 - Si falta alguna y la terminal es interactiva, se piden todas antes de empezar, con la contraseña oculta. Si no lo es, la ejecución termina con error sin esperar.

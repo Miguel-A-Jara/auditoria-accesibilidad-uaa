@@ -59,6 +59,7 @@ auditoria-accesibilidad-uaa/
 │   └── informe.ts
 ├── pruebas/                           pruebas de unidad e integración (T-14)
 ├── resultados/                        salida de cada ejecución; fuera del control de versiones
+├── .env.example                       nombres de las variables locales, sin valores (T-08)
 ├── .gitignore
 ├── LICENSE
 ├── README.md
@@ -365,7 +366,7 @@ Qué hace, en orden:
 - Ninguna acción que modifique estado en los portales. En T-02 la única acción es navegar a una página pública.
 - Ritmo de peticiones bajo: una pausa configurable entre pasos, con un valor por defecto de dos segundos. Es el sitio de la universidad del autor.
 - Sin credenciales, claves ni datos personales en el código ni en el repositorio.
-- `.gitignore` incluye desde el inicio: `node_modules/`, `dist/`, `.env*` y `resultados/`. Los resultados anonimizados se publican recién en T-24, de forma deliberada.
+- `.gitignore` incluye desde el inicio: `node_modules/`, `dist/`, `.env*` (salvo `.env.example`, que no tiene valores) y `resultados/`. Los resultados anonimizados se publican recién en T-24, de forma deliberada.
 - Las credenciales se leen del archivo local `.env` o se piden al empezar. No se guarda ningún estado del navegador en disco (nota del 26/12/2026, ADR 0028 y 0029).
 - La «Guía de tareas para IA» no se sube al repositorio. Si está en la carpeta de trabajo, se agrega al `.gitignore`.
 - El `README.md` va en español e incluye: qué es, requisitos, instalación, cómo ejecutar el comando y dónde queda la salida.

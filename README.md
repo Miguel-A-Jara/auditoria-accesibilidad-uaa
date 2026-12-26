@@ -59,7 +59,11 @@ En cada paso muestra la cantidad de violaciones, de componentes y de documentos.
 
 La herramienta inicia sesión una vez por portal y la cierra al terminar, también si algo falla ([ADR 0028](docs/adr/0028-sesion-por-portal-sin-guardarla.md)). No guarda la sesión. Si el portal pide una verificación contra robots o un código adicional, se detiene y avisa.
 
-Los datos se leen de un archivo `.env` en la carpeta del repositorio, que git ignora:
+Los datos se leen de un archivo `.env` en la carpeta del repositorio, que git ignora. Para crearlo, copia el de ejemplo y completa los valores en la copia:
+
+```bash
+cp .env.example .env
+```
 
 | Variable         | Qué es                                                                                           |
 | ---------------- | ------------------------------------------------------------------------------------------------ |

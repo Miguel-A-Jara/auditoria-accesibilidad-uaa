@@ -38,3 +38,4 @@ Un ADR aceptado no se reescribe. Si una decisión cambia, se escribe un ADR nuev
 | [0030](0030-zonas-y-valores-de-la-sesion.md) | La anonimización combina zonas declaradas por portal y valores leídos de la sesión | Aceptada |
 | [0031](0031-verificar-cada-estado-guardado.md) | Cada estado guardado se verifica, y no se conserva si contiene un dato de la sesión | Aceptada |
 | [0032](0032-ajustes-de-ecampus.md) | Las zonas y la espera de eCampus se ajustan a lo que encontró la primera ejecución | Aceptada |
+| [0033](0033-colores-de-la-malla.md) | T8-02 conserva los colores de las filas de la malla | Aceptada |

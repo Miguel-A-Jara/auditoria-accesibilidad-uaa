@@ -1,6 +1,8 @@
 import type { AnonimizacionDeclarada, Flujo, SesionDeclarada } from '../src/tipos.ts';
 
 const TARJETAS_DE_CURSOS = '[data-region=courses-view] [data-region=course-content] a.coursename';
+const LINEA_DE_TIEMPO_CARGANDO =
+  '.block_timeline .tab-pane.active [data-region="event-list-loading-placeholder"]:not(.hidden)';
 const CAMBIAN_EL_AVANCE = [
   { selector: '[data-action=toggle-manual-completion]' },
   { patron: String.raw`.*Presione para deshacer\.` },
@@ -154,8 +156,7 @@ export const flujos = [
         descripcion: 'Área personal, con la línea de tiempo y el calendario del mes',
         accion: { tipo: 'navegar', direccion: 'https://e.uaa.edu.py/my/' },
         esperar: {
-          selector:
-            'body:has(.block_recentlyaccesseditems a) #block-region-content .block_calendar_month td.day',
+          selector: `body:has(.block_recentlyaccesseditems a):not(:has(${LINEA_DE_TIEMPO_CARGANDO})) #block-region-content .block_calendar_month td.day`,
         },
         controlesProhibidos: ['Nuevo evento'],
       },

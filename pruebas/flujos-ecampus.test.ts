@@ -65,7 +65,12 @@ const PAGINAS: Record<string, string> = {
       <script>setTimeout(() => {
         document.querySelector('.block_recentlyaccesseditems').innerHTML = '<a href="#" title="PRIVADO">PRIVADO</a>'.replaceAll('PRIVADO', atob('${btoa(PRIVADO)}'));
       }, 300);</script>
-      <div class="block_timeline"><div data-region="event-list-content">${PRIVADO}</div></div>
+      <div class="block_timeline"><div class="tab-pane active"><div data-region="event-list-loading-placeholder">…</div>
+        <div data-region="event-list-content"></div></div></div>
+      <script>setTimeout(() => {
+        document.querySelector('[data-region="event-list-content"]').textContent = atob('${btoa(PRIVADO)}');
+        document.querySelector('[data-region="event-list-loading-placeholder"]').classList.add('hidden');
+      }, 900);</script>
       <div class="block_calendar_month">${CALENDARIO}<button data-prohibido="evento">Nuevo evento</button></div></div>`,
   ),
   [`/course/view.php?id=${CURSO}`]: conSesion(
@@ -176,6 +181,11 @@ describe('flujos de eCampus, con páginas locales que imitan el portal', { timeo
     for (const { paso, html } of recorrido.estados) {
       for (const dato of datos) expect(html.includes(dato), `${paso}: ${dato}`).toBe(false);
     }
+  });
+
+  it('espera a que cargue la línea de tiempo', () => {
+    const area = recorrido.estados.find(({ paso }) => paso === 'T4-02')!.html;
+    expect(area).toContain('<div data-region="event-list-content">Xxxxxxx</div>');
   });
 
   it('espera los elementos recientes y conserva la etiqueta del enlace permanente', () => {

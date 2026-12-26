@@ -164,11 +164,11 @@ export async function probarSesion(
 function abrirSesion(
   pagina: Page,
   { portal, sesion }: PortalPorRecorrer,
-  { credenciales }: OpcionesDelPortal,
+  { credenciales, informar }: OpcionesDelPortal,
 ): SesionDelPortal {
   if (!sesion) throw errorSinSesion(portal);
   if (!credenciales) throw new Error(`faltan las credenciales del portal «${portal}»`);
-  return prepararSesion(pagina, sesion, credenciales);
+  return prepararSesion(pagina, sesion, credenciales, informar);
 }
 
 async function cerrarSesion(

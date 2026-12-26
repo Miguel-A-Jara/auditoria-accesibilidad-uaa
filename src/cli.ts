@@ -162,7 +162,8 @@ async function auditar(portales: PortalPorRecorrer[], pausaMilisegundos: number)
     await guardarEjecucion(ejecucion);
 
     for (const grupo of portales) {
-      const anonimizacion = prepararAnonimizacion(grupo.anonimizacion, opciones, (mensaje) =>
+      const conocidos = requiereSesion(grupo) ? opciones : {};
+      const anonimizacion = prepararAnonimizacion(grupo.anonimizacion, conocidos, (mensaje) =>
         console.warn(`  Aviso: ${mensaje}`),
       );
       for await (const alcanzado of recorrerPortal(navegador, grupo, opciones)) {

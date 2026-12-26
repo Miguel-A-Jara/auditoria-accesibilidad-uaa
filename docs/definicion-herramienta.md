@@ -40,10 +40,10 @@ auditoria-accesibilidad-uaa/
 ├── docs/
 │   └── definicion-herramienta.md      este archivo
 ├── flujos/
-│   ├── sitio-institucional.ts         flujos declarados como datos (T-05 y T-08 agregan archivos)
-│   ├── ecampus.ts                     sesión del portal (T-08)
-│   ├── uaapp-web.ts                   sesión del portal (T-08)
-│   └── portal-pagos.ts                sesión del portal (T-08)
+│   ├── sitio-institucional.ts         T1 y T2 (T-05), y las zonas de T2-02 (T-08)
+│   ├── ecampus.ts                     sesión, zonas y flujos T3 a T5 (T-08)
+│   ├── uaapp-web.ts                   sesión, zonas y flujos T6 a T10 (T-08)
+│   └── portal-pagos.ts                sesión, zonas y flujo T11, sin T11-04 (T-08)
 ├── src/
 │   ├── cli.ts                         punto de entrada de la línea de comandos
 │   ├── tipos.ts                       tipos compartidos (sección 5)
@@ -306,6 +306,7 @@ export interface SesionDeclarada {
     control: Control;
     texto?: string;              // texto que debe mostrar, si se señala por selector
     direccion?: string;          // pantalla con el control; se abre siempre antes de cerrar
+    ventana?: { visible: string; cerrar: Control };   // si esta abierta, se cierra antes
     llegada: string;             // selector que prueba que se salio
   };
   controlesProhibidos?: ControlProhibido[];   // valen para todos los flujos del portal
@@ -322,7 +323,14 @@ export type Campo =
 export interface AnonimizacionDeclarada {
   portal: Portal;
   zonas: ZonaPersonal[];         // se aplican todas en cada captura del portal
+  pantallasSinDatos?: PantallaSinDatos[];  // si muestran algo mas que su estructura vacia, el paso falla y no se guarda
   valores?: ValorDeclarado[];    // obligatorio si el portal tiene flujos con sesion
+}
+
+export interface PantallaSinDatos {
+  selector: string;              // contenedor que se compara
+  elementos: string[];           // selectores de sus elementos cuando esta vacia, relativos al contenedor
+  textos: string;                // patron de los textos que muestra cuando esta vacia
 }
 
 export interface ZonaPersonal {
@@ -355,6 +363,14 @@ Cada archivo de `flujos/` corresponde a un portal y puede exportar `flujos`, `se
 > **Nota del 26/12/2026 (T-08).** `Accion` agrega `iniciarSesion`, que solo vale como acción principal; las demás pasan a llamarse también `AccionSinAuditar`. Se agregan `SesionDeclarada`, `SenalDeCaducidad` y `Campo`, y el marcador `{curso}` en las direcciones. Los flujos T1 y T2 no cambian. Motivo en los ADR 0028 y 0029.
 
 > **Nota del 26/12/2026 (T-08, anonimización).** Se agregan `AnonimizacionDeclarada`, `ZonaPersonal`, `DatoDeSesion`, `ValorDeclarado` y `OrigenDelValor`, y la regla de los controles dentro de una zona. Las zonas reales se declaran con los flujos de cada portal. Los flujos T1 y T2 no cambian. Motivo en el ADR 0030.
+
+> **Nota del 26/12/2026 (T-08, flujos).** `SesionDeclarada.cierre` agrega `ventana`, opcional: una ventana que tapa el control de cierre y el control que la cierra. La usa T11-03. Motivo en el ADR 0036.
+>
+> La espera de `esperar.selector` se cumple con cualquier elemento visible que coincida, no con el primero del documento. Motivo en el ADR 0034.
+>
+> Quedan declarados T3 a T11, salvo T11-04, que necesita una cuota pendiente, y las zonas de T2-02. Los pasos de T1 y T2 no cambian.
+
+> **Nota del 26/12/2026 (T-08, revisión de los flujos).** `AnonimizacionDeclarada` agrega `pantallasSinDatos`, opcional, y el tipo `PantallaSinDatos`: los usan T8-05 y T9-02, que se relevaron sin datos. Los valores de la sesión solo se buscan en los portales con flujos con sesión. Motivo en los ADR 0038, 0041 y 0042.
 
 Para T-02, `flujos/sitio-institucional.ts` declara solo esto:
 

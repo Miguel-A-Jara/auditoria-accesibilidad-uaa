@@ -268,7 +268,9 @@ describe('recorrerPortal con un portal falso', () => {
     const grupo = agrupar([flujos.notas]);
     const contexto = { ...crearOpciones({ credenciales }) };
     const recorrido = conLimite(() => recorrer(grupo, contexto));
-    await expect(recorrido).rejects.toThrow('no llegó a la pantalla que sigue');
+    await expect(recorrido).rejects.toThrow(
+      /no llegó a la pantalla que sigue.*respondió al envío con el código HTTP 303$/,
+    );
     expect(contar('POST /entrar')).toBe(1);
     expect(mensajes.join()).not.toContain('Aviso');
   });
@@ -296,12 +298,22 @@ describe('recorrerPortal con un portal falso', () => {
     async () => {
       portal.abrirSesionSin('respuesta');
       await expect(conLimite(() => recorrer(agrupar([flujos.notas])))).rejects.toThrow(
-        'no llegó a la pantalla que sigue',
+        /no llegó a la pantalla que sigue.*El portal no respondió al envío$/,
       );
       expect(contar('POST /entrar')).toBe(1);
       expect(mensajes.at(-1)).toContain('pudo quedar abierta. Revísala a mano');
     },
   );
+
+  it('dice que no hubo envío si el botón no manda el formulario', async () => {
+    portal.mostrarEnElInicio(
+      '<script>document.forms[0].onsubmit = (evento) => evento.preventDefault();</script>',
+    );
+    await expect(conLimite(() => recorrer(agrupar([flujos.notas])))).rejects.toThrow(
+      /No se registró ningún envío del formulario$/,
+    );
+    expect(contar('POST /entrar')).toBe(0);
+  });
 
   it('cierra la sesión que se abrió aunque siga a la vista el formulario', async () => {
     portal.abrirSesionSin('avance');

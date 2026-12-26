@@ -9,7 +9,7 @@ import type {
   ZonaPersonal,
 } from './tipos.ts';
 
-const LIMITE_POR_MARCO = 10_000;
+export const LIMITE_POR_MARCO = 10_000;
 const LIMITE_PARA_RECIBIR_UN_DOCUMENTO = 2_000;
 const INTENTOS_POR_MARCO = 2;
 const EXTENSION_DE_DOCUMENTO = /\.(pdf|docx?|xlsx?|pptx?|od[tsp]|rtf|csv|zip|rar|7z)$/i;

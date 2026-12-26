@@ -4,7 +4,7 @@ Herramienta de línea de comandos que audita la accesibilidad de los portales es
 
 Es el artefacto del Trabajo de Grado de Miguel Ángel Jara Acuña, Licenciatura en Ciencias Informáticas.
 
-**Estado actual:** recorre y audita los dos flujos públicos del sitio institucional, T1 y T2. Ya puede iniciar y cerrar sesión en eCampus, la UAApp web y el portal de pagos, pero sus flujos todavía no están declarados. Los indicadores, la propuesta de correcciones y el informe están declarados, pero sin implementar.
+**Estado actual:** recorre y audita los flujos del sitio institucional (T1 y T2), de eCampus (T3 a T5), de la UAApp web (T6 a T10) y del portal de pagos (T11). Falta un paso de T11, la cuota seleccionada, que necesita una cuota pendiente. Los indicadores, la propuesta de correcciones y el informe están declarados, pero sin implementar.
 
 La herramienta solo lee: no realiza acciones que modifiquen datos en los portales.
 
@@ -43,6 +43,15 @@ pnpm auditar --todos
 | ----- | --------------------------------------------------------------------------------------------------- |
 | `T1`  | Portada, listado de carreras, ficha de una carrera y ventana «Inscríbete ahora», sin enviarla       |
 | `T2`  | Servicios en línea, atención al estudiante, instructivos, formularios y solicitudes, medios de pago |
+| `T3`  | Portada de eCampus, inicio de sesión y recuperación de la contraseña, sin enviar los formularios    |
+| `T4`  | Mis cursos, área personal, un curso, sus avisos y el más antiguo de ellos, sin abrir el material    |
+| `T5`  | Resumen de calificaciones, detalle de un curso y calendario mensual                                 |
+| `T6`  | Inicio de sesión de la UAApp web, ayuda y formulario de soporte, sin enviarlo                       |
+| `T7`  | Inicio, horario de clases, mis cursos y detalle de un curso                                         |
+| `T8`  | Inscripción a una materia: carrera, malla, cursos, detalle e inscripciones, sin inscribirse         |
+| `T9`  | Estado de cuenta y vencimientos                                                                     |
+| `T10` | Solicitud de examen extraordinario, hasta el resumen, sin confirmarla                               |
+| `T11` | Portal de pagos: inicio de sesión, página de pago y selección de cuotas, sin pagar                  |
 
 | Opción     | Qué hace                                                                                      | Valor por defecto |
 | ---------- | --------------------------------------------------------------------------------------------- | ----------------- |
@@ -137,7 +146,7 @@ Los flujos se declaran como datos en `flujos/`; agregar uno no requiere cambiar 
 - `accionesSinAuditar`, acciones previas que no producen una captura ([ADR 0026](docs/adr/0026-acciones-sin-auditar.md)).
 - `controlesProhibidos`, los controles que la herramienta se niega a accionar, por nombre exacto, patrón o selector. También se pueden declarar para todo el flujo ([ADR 0027](docs/adr/0027-prohibidos-sobre-el-elemento-real.md)).
 
-Cada archivo de `flujos/` corresponde a un portal. Además de `flujos`, puede exportar `sesion`, con el formulario, la señal de sesión perdida y el control de cierre, y `anonimizacion`, con las zonas que muestran datos personales y de dónde se leen los valores de la sesión. Un control que está dentro de una zona se declara por selector. En una dirección, `{curso}` se reemplaza por `UAA_CURSO_ID` al navegar.
+Cada archivo de `flujos/` corresponde a un portal. Además de `flujos`, puede exportar `sesion`, con el formulario, la señal de sesión perdida y el control de cierre, y `anonimizacion`, con las zonas que muestran datos personales y de dónde se leen los valores de la sesión. Si una pantalla se relevó sin datos, `pantallasSinDatos` declara su estructura vacía y hace fallar el paso cuando aparece algo más ([ADR 0042](docs/adr/0042-estructura-vacia-conocida.md)). Un control que está dentro de una zona se declara por selector. En una dirección, `{curso}` se reemplaza por `UAA_CURSO_ID` al navegar.
 
 Un clic señala su control por rol y nombre exacto. Si el nombre varía, usa un patrón; si no hay nombre o se repite, un selector y una posición, con el motivo ([ADR 0025](docs/adr/0025-tres-formas-de-senalar-un-control.md)).
 

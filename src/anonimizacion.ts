@@ -179,12 +179,17 @@ async function exigirContenidoConZona(
   portal: string,
   contenidoSinZona: string[],
 ): Promise<void> {
-  for (const selector of contenidoSinZona) {
-    if ((await conLimite(pagina.locator(selector).count(), LIMITE_DE_LECTURA)) === 0) continue;
-    throw new Error(
-      `el portal «${portal}» muestra contenido que ninguna zona cubre, en «${selector}». El paso no se guarda: falta declarar su zona de anonimización`,
-    );
-  }
+  const encontrado = await conLimite(
+    pagina.evaluate(
+      (selectores) => selectores.find((selector) => document.querySelector(selector)),
+      contenidoSinZona,
+    ),
+    LIMITE_DE_LECTURA,
+  );
+  if (encontrado === undefined) return;
+  throw new Error(
+    `el portal «${portal}» muestra contenido que ninguna zona cubre, en «${encontrado}». El paso no se guarda: falta declarar su zona de anonimización`,
+  );
 }
 
 const SIN_ANONIMIZAR: AnonimizacionDelPortal = {

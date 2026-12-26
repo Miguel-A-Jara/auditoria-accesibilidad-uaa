@@ -142,6 +142,9 @@ function preparar({ pantallas, persona, movimiento }: Record<string, unknown>): 
     const pantalla = document.createElement(etiqueta);
     pantalla.className = 'ion-page';
     pantalla.innerHTML = `${localStorage.getItem('token') ? '<app-header><ion-button data-sale><ion-icon name="log-out-sharp"></ion-icon></ion-button></app-header>' : ''}${contenido}`;
+    for (const elemento of pantalla.querySelectorAll('ion-grid, ion-row, ion-col, ion-item')) {
+      elemento.attachShadow({ mode: 'open' }).innerHTML = '<slot></slot>';
+    }
     salida.append(pantalla);
     history.pushState(null, '', `/uaapp/${nombre}`);
     const tarda = pantalla.querySelector('[data-tarda]');

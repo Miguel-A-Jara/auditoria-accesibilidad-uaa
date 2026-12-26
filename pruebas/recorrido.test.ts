@@ -41,11 +41,13 @@ function crearPagina(
 ) {
   const llamadas: string[] = [];
   const pagina = {
+    evaluateHandle: async () => ({ evaluate: async () => null }),
     goto: async (direccion: string) => {
       llamadas.push(`navegar ${direccion}`);
       return { ok: () => true, status: () => 200 };
     },
     locator: (selector: string) => ({
+      elementHandles: async () => [],
       first: () => ({
         waitFor: async ({ state }: { state: string }) => {
           llamadas.push(`esperar ${selector} ${state}`);
@@ -171,6 +173,9 @@ describe('validarFlujo con las tres formas de control', () => {
     ['la posición cero', { selector: 'a', posicion: 0, motivo }, 'posición'],
     ['una posición decimal', { selector: 'a', posicion: 1.5, motivo }, 'posición'],
     ['dos formas a la vez', { rol: 'button', nombre: 'A', patron: 'A' }, 'una sola forma'],
+    ['posición con nombre', { rol: 'button', nombre: 'A', posicion: 2, motivo }, 'una sola forma'],
+    ['motivo con patrón', { rol: 'button', patron: 'A', motivo }, 'una sola forma'],
+    ['rol con selector', { rol: 'link', selector: 'a', posicion: 1, motivo }, 'una sola forma'],
   ])('rechaza %s', (_caso, control, mensaje) => {
     expect(() => validarFlujo(conClic(control))).toThrow(mensaje);
   });
@@ -179,6 +184,7 @@ describe('validarFlujo con las tres formas de control', () => {
     ['un nombre vacío', '', '«nombre» vacío'],
     ['un patrón mal escrito', { patron: '[' }, 'no es válido'],
     ['un selector vacío', { selector: ' ' }, '«selector» vacío'],
+    ['patrón y selector a la vez', { patron: 'A', selector: '#a' }, 'una sola forma'],
   ])('rechaza un prohibido con %s', (_caso, prohibido, mensaje) => {
     expect(() => validarFlujo(conClic({ rol: 'button', nombre: 'Ver' }, [prohibido]))).toThrow(
       mensaje,
@@ -410,6 +416,11 @@ describe('controles en una página real', () => {
       `<ion-prueba><template shadowrootmode="open"><button aria-label="Confirmar"><slot></slot>
         </button></template><i class="objetivo">✓</i></ion-prueba>`,
     ],
+    [
+      'es el botón interno, envuelto, de un componente con title',
+      `<ion-prueba title="Confirmar"><template shadowrootmode="open"><div><button class="objetivo">Ir
+        </button></div></template></ion-prueba>`,
+    ],
   ])('reconoce el prohibido si el elemento %s', async (_caso, html) => {
     await mostrar('');
     await pagina.evaluate((contenido) => {
@@ -422,6 +433,164 @@ describe('controles en una página real', () => {
       ),
     ).rejects.toThrow('está prohibido');
     expect(await clics()).toEqual([]);
+  });
+
+  const OBJETIVO = { selector: '.o', posicion: 1, motivo } as const;
+
+  it.each<[string, string, ControlProhibido]>([
+    [
+      'un patrón y texto en varias líneas',
+      '<div class="o">Cerrar\n   sesión</div>',
+      { patron: 'Cerrar sesión' },
+    ],
+    [
+      'un patrón y un espacio duro',
+      '<div class="o">Cerrar&nbsp;sesión</div>',
+      { patron: 'Cerrar sesión' },
+    ],
+    ['texto partido por un salto', '<div class="o">Cerrar<br>sesión</div>', 'Cerrar sesión'],
+    [
+      'texto partido en bloques',
+      '<div class="o"><p>Cerrar</p><p>sesión</p></div>',
+      'Cerrar sesión',
+    ],
+    [
+      'texto oculto añadido',
+      '<div class="o">Confirmar<span hidden>cargando</span></div>',
+      'Confirmar',
+    ],
+    ['una imagen suelta', '<img class="o" alt="Confirmar" width="20" height="20">', 'Confirmar'],
+    [
+      'una imagen contenida',
+      '<div class="o"><img alt="Confirmar" width="20" height="20"></div>',
+      'Confirmar',
+    ],
+    [
+      'una etiqueta de otro control',
+      '<label class="o" for="r">Todo</label><input type="radio" id="r">',
+      { selector: '#r' },
+    ],
+    [
+      'una etiqueta y el nombre del control',
+      '<label class="o" for="r">Todo</label><input type="radio" id="r" aria-label="Confirmar">',
+      'Confirmar',
+    ],
+    [
+      'una etiqueta dentro del objetivo',
+      '<div class="o"><label for="r">Todo</label></div><input type="radio" id="r">',
+      { selector: '#r' },
+    ],
+    [
+      'un nombre tomado de aria-labelledby',
+      '<p id="n">Confirmar</p><div class="o" aria-labelledby="n">✓</div>',
+      'Confirmar',
+    ],
+    [
+      'el title del componente que envuelve un botón sin nombre',
+      '<div title="Confirmar"><button class="o">✓</button></div>',
+      'Confirmar',
+    ],
+  ])('reconoce el prohibido con %s', async (_caso, html, prohibido) => {
+    await mostrar(html);
+    await expect(ejecutarPaso(pagina, pasoConClic(OBJETIVO, [prohibido]))).rejects.toThrow(
+      'está prohibido',
+    );
+    expect(await clics()).toEqual([]);
+  });
+
+  it.each([
+    ['un contenedor', '<div class="o"><iframe srcdoc="<button>Confirmar</button>"></iframe></div>'],
+    ['un marco', '<iframe class="o" srcdoc="<button>Confirmar</button>"></iframe>'],
+  ])('no acciona %s con un documento que no puede comprobar', async (_caso, html) => {
+    await mostrar(html);
+    await expect(ejecutarPaso(pagina, pasoConClic(OBJETIVO, ['Confirmar']))).rejects.toThrow(
+      'contiene un marco',
+    );
+  });
+
+  it.each<[string, string, string]>([
+    [
+      'el texto de su sección',
+      '<section>Pagar cuotas <button class="o" data-clic="si">Siguiente</button></section>',
+      'Pagar.*',
+    ],
+    [
+      'un título de su sección',
+      '<section><h2>Pagar</h2> <p>dos</p><button class="o" data-clic="si">Siguiente</button></section>',
+      'Pagar .+',
+    ],
+    [
+      'una sección con otros controles',
+      '<section>Pagar <i class="o" data-clic="si">✓</i><button>Otro</button></section>',
+      'Pagar.*',
+    ],
+    [
+      'el nombre de su región',
+      '<section aria-label="Pagar cuotas"><button class="o" data-clic="si">Siguiente</button></section>',
+      'Pagar.*',
+    ],
+  ])('no bloquea un control permitido por %s', async (_caso, html, patron) => {
+    await mostrar(html);
+    await ejecutarPaso(pagina, pasoConClic(OBJETIVO, [{ patron }]));
+    expect(await clics()).toEqual(['si']);
+  });
+
+  it.each<[string, string, string]>([
+    ['al acercar el ratón', '', 'mousemove'],
+    ['al pulsar', '', 'pointerdown'],
+    ['mientras otro elemento lo tapa', '<div id="tapa" style="position:fixed;inset:0"></div>', ''],
+  ])('bloquea el clic si el nombre pasa a ser uno prohibido %s', async (_caso, tapa, evento) => {
+    await mostrar(`<button class="o">Siguiente</button>${tapa}`);
+    await pagina.evaluate((tipo) => {
+      const boton = document.querySelector<HTMLElement>('.o')!;
+      const cambiar = () => {
+        boton.textContent = 'Confirmar';
+        document.querySelector('#tapa')?.remove();
+      };
+      if (tipo) boton.addEventListener(tipo, cambiar);
+      else setTimeout(cambiar, 500);
+      boton.addEventListener('click', () => (document.title = 'enviado'));
+    }, evento);
+    await expect(
+      ejecutarPaso(pagina, pasoConClic({ rol: 'button', nombre: 'Siguiente' }, ['Confirmar'])),
+    ).rejects.toThrow('está prohibido');
+    expect(await pagina.title()).toBe('');
+  });
+
+  it('deja de vigilar la página después del clic', async () => {
+    await mostrar('<button class="o">Siguiente</button><button data-clic="b">Confirmar</button>');
+    await ejecutarPaso(pagina, pasoConClic(OBJETIVO, ['Confirmar']));
+    await pagina.evaluate(() => {
+      document.querySelector('.o')!.textContent = 'Confirmar';
+      document.querySelector('[data-clic=b]')!.addEventListener('click', () => {
+        document.title = 'recibido';
+      });
+    });
+    await pagina.locator('[data-clic=b]').click();
+    expect(await pagina.title()).toBe('recibido');
+  });
+
+  it('admite un clic que lleva a otra página', async () => {
+    await mostrar('<a class="o" href="about:blank#otra">Siguiente</a>');
+    await ejecutarPaso(pagina, {
+      ...pasoConClic(OBJETIVO, ['Confirmar']),
+      esperar: { selector: 'html' },
+    });
+    await expect.poll(() => pagina.url()).toBe('about:blank#otra');
+  });
+
+  it('vuelve a ubicar el control si la página lo reemplaza mientras se habilita', async () => {
+    await mostrar('<button disabled>Siguiente</button>');
+    await pagina.evaluate(() => {
+      setTimeout(() => {
+        const nuevo = document.createElement('button');
+        nuevo.textContent = 'Siguiente';
+        nuevo.dataset.clic = 'nuevo';
+        document.querySelector('button')!.replaceWith(nuevo);
+      }, 300);
+    });
+    await ejecutarPaso(pagina, pasoConClic({ rol: 'button', nombre: 'Siguiente' }, ['Confirmar']));
+    expect(await clics()).toEqual(['nuevo']);
   });
 
   it('no confunde un prohibido vecino con el control', async () => {

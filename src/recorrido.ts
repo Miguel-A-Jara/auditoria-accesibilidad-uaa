@@ -1,5 +1,5 @@
 import { setTimeout as pausar } from 'node:timers/promises';
-import type { ElementHandle, Locator, Page } from 'playwright';
+import type { ElementHandle, JSHandle, Locator, Page } from 'playwright';
 import type { Accion, CarruselDeclarado, Control, ControlProhibido, Flujo, Paso } from './tipos.ts';
 
 const INTENTOS_POR_DIAPOSITIVA = 5;
@@ -19,6 +19,31 @@ const ROLES_ACCIONABLES = [
   'tab',
   'treeitem',
 ] as const;
+const SELECTOR_ACCIONABLE = [
+  'a[href]',
+  'button',
+  'input',
+  'select',
+  'summary',
+  'textarea',
+  ...ROLES_ACCIONABLES.map((rol) => `[role="${rol}"]`),
+].join();
+const LIMITE_PARA_FIJAR_EL_CONTROL = 30_000;
+const FORMAS_DE_CONTROL = [
+  ['rol', 'nombre'],
+  ['rol', 'patron'],
+  ['selector', 'posicion', 'motivo'],
+];
+const FORMAS_DE_PROHIBIDO = [['patron'], ['selector']];
+
+type Hallazgo = 'prohibido' | 'marco' | null;
+
+interface Vigilancia {
+  alEmpezar: Hallazgo;
+  terminar: () => Hallazgo;
+}
+
+type NombreProhibido = Exclude<ControlProhibido, { selector: string }>;
 
 export function validarFlujo(flujo: Flujo): void {
   for (const indice of flujo.pasos.keys()) {
@@ -128,14 +153,36 @@ async function accionarControl(
   ambito: Page | Locator = pagina,
 ): Promise<void> {
   exigirControlPermitido(control, controlesProhibidos);
-  const ubicado = ubicarControl(ambito, control);
-  await ubicado.waitFor({ state: 'visible' });
-  const elemento = await ubicado.elementHandle();
-  if (!elemento) throw new Error(`el control ${describirControl(control)} ya no está en la página`);
-  await elemento.waitForElementState('enabled');
-  await elemento.waitForElementState('stable');
-  await exigirElementoPermitido(pagina, elemento, control, controlesProhibidos);
-  await elemento.click();
+  const elemento = await fijarElemento(ubicarControl(ambito, control));
+  const vigilancia = await vigilarElemento(pagina, elemento, controlesProhibidos);
+  let hallazgo = await vigilancia.evaluate(({ alEmpezar }) => alEmpezar);
+  try {
+    if (!hallazgo) await elemento.click();
+  } finally {
+    hallazgo ??= await vigilancia.evaluate(({ terminar }) => terminar()).catch(() => null);
+  }
+  if (hallazgo === 'prohibido') throw errorDeProhibido(control);
+  if (hallazgo === 'marco') {
+    throw new Error(
+      `el control ${describirControl(control)} contiene un marco, que no se puede comprobar, y no se acciona`,
+    );
+  }
+}
+
+async function fijarElemento(ubicado: Locator): Promise<ElementHandle<Element>> {
+  const limite = Date.now() + LIMITE_PARA_FIJAR_EL_CONTROL;
+  while (true) {
+    await ubicado.waitFor({ state: 'visible' });
+    const elemento = (await ubicado.elementHandle())!;
+    try {
+      await elemento.waitForElementState('enabled');
+      await elemento.waitForElementState('stable');
+      return elemento;
+    } catch (error) {
+      const sigueEnLaPagina = await elemento.evaluate(({ isConnected }) => isConnected);
+      if (sigueEnLaPagina || Date.now() > limite) throw error;
+    }
+  }
 }
 
 function ubicarControl(ambito: Page | Locator, control: Control): Locator {
@@ -149,44 +196,165 @@ function ubicarControl(ambito: Page | Locator, control: Control): Locator {
   return control.posicion === 'ultimo' ? encontrados.last() : encontrados.nth(control.posicion - 1);
 }
 
-async function exigirElementoPermitido(
+async function vigilarElemento(
   pagina: Page,
-  elemento: ElementHandle<Element>,
-  control: Control,
+  objetivo: ElementHandle<Element>,
   controlesProhibidos: ControlProhibido[],
-): Promise<void> {
-  const coincidencias = await Promise.all(
-    controlesProhibidos.map((prohibido) =>
-      ubicarProhibidos(pagina, prohibido).evaluateAll((prohibidos, objetivo) => {
-        const contiene = (contenedor: Node, contenido: Node): boolean => {
-          let actual: Node | null = contenido;
-          while (actual && actual !== contenedor) {
-            if (actual instanceof ShadowRoot) actual = actual.host;
-            else actual = (actual instanceof Element && actual.assignedSlot) || actual.parentNode;
-          }
-          return actual === contenedor;
-        };
-        return prohibidos.some(
-          (candidato) => contiene(candidato, objetivo) || contiene(objetivo, candidato),
-        );
-      }, elemento),
-    ),
+): Promise<JSHandle<Vigilancia>> {
+  const nombres = controlesProhibidos.filter(
+    (prohibido): prohibido is NombreProhibido => !esPorSelector(prohibido),
   );
-  if (coincidencias.includes(true)) throw errorDeProhibido(control);
+  const selectores = controlesProhibidos.filter(esPorSelector);
+  const buscar = (localizadores: Locator[]) =>
+    localizadores
+      .reduce((unidos, otro) => unidos.or(otro), pagina.locator(':not(*)'))
+      .elementHandles() as Promise<ElementHandle<Element>[]>;
+  const porRol = await buscar(ubicarPorRol(pagina, nombres));
+  const porSelector = await buscar(selectores.map(({ selector }) => pagina.locator(selector)));
+  return pagina.evaluateHandle(vigilarEnLaPagina, {
+    objetivo,
+    candidatos: [...porRol, ...porSelector],
+    nombres: nombres.map(expresionDeProhibido),
+    accionables: SELECTOR_ACCIONABLE,
+  });
 }
 
-function ubicarProhibidos(pagina: Page, prohibido: ControlProhibido): Locator {
-  if (typeof prohibido === 'object' && 'selector' in prohibido) {
-    return pagina.locator(prohibido.selector);
-  }
-  const nombre = expresionDeProhibido(prohibido);
-  return [
-    ...ROLES_ACCIONABLES.flatMap((rol) =>
-      [false, true].map((includeHidden) => pagina.getByRole(rol, { name: nombre, includeHidden })),
+function ubicarPorRol(pagina: Page, nombres: NombreProhibido[]): Locator[] {
+  const exactos = nombres.filter((nombre) => typeof nombre === 'string').map(patronDeProhibido);
+  const patrones = nombres.filter((nombre) => typeof nombre === 'object').map(patronDeProhibido);
+  return [...(exactos.length > 0 ? [exactos.join('|')] : []), ...patrones].flatMap((patron) =>
+    ROLES_ACCIONABLES.flatMap((rol) =>
+      [false, true].map((includeHidden) =>
+        pagina.getByRole(rol, { name: anclarProhibido(patron), includeHidden }),
+      ),
     ),
-    pagina.getByLabel(nombre),
-    pagina.getByTitle(nombre),
-  ].reduce((unidos, otro) => unidos.or(otro), pagina.getByText(nombre));
+  );
+}
+
+function vigilarEnLaPagina({
+  objetivo: elegido,
+  candidatos,
+  nombres,
+  accionables,
+}: {
+  objetivo: Element;
+  candidatos: Element[];
+  nombres: RegExp[];
+  accionables: string;
+}): Vigilancia {
+  const eventos = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'];
+
+  const subir = (elemento: Element): Element[] => {
+    const cadena: Element[] = [];
+    let actual: Node | null = elemento;
+    while (actual) {
+      if (actual instanceof Element) {
+        cadena.push(actual);
+        actual = actual.assignedSlot ?? actual.parentNode;
+      } else {
+        actual = actual instanceof ShadowRoot ? actual.host : null;
+      }
+    }
+    return cadena;
+  };
+
+  const bajar = (elemento: Element): Element[] => {
+    const vistos = new Set([elemento]);
+    for (const visto of vistos) {
+      const hijos = [
+        ...(visto.shadowRoot?.children ?? []),
+        ...visto.children,
+        ...(visto instanceof HTMLSlotElement ? visto.assignedElements() : []),
+      ];
+      for (const hijo of hijos) vistos.add(hijo);
+    }
+    return [...vistos];
+  };
+
+  const leerTexto = (elemento: Element | null): string | null =>
+    elemento instanceof HTMLElement ? elemento.innerText : (elemento?.textContent ?? null);
+
+  const leerNombres = (elemento: Element): string[] => {
+    const raiz = elemento.getRootNode() as Document | ShadowRoot;
+    const referencias = elemento.getAttribute('aria-labelledby')?.trim().split(/\s+/) ?? [];
+    const esBoton =
+      elemento instanceof HTMLInputElement && /^(button|submit|reset)$/.test(elemento.type);
+    return [
+      leerTexto(elemento),
+      ...['aria-label', 'title', 'alt'].map((atributo) => elemento.getAttribute(atributo)),
+      referencias.map((id) => leerTexto(raiz.querySelector(`#${CSS.escape(id)}`))).join(' '),
+      ...(elemento instanceof HTMLInputElement ? [...(elemento.labels ?? [])].map(leerTexto) : []),
+      esBoton ? elemento.value : null,
+    ].flatMap((nombre) => {
+      const normalizado = nombre
+        ?.replace(/[\u200b\u00ad]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return normalizado ? [normalizado] : [];
+    });
+  };
+
+  const esAccionable = (elemento: Element): boolean =>
+    elemento.matches(accionables) || Boolean(elemento.shadowRoot?.querySelector(accionables));
+
+  const tieneNombrePropio = (elemento: Element): boolean =>
+    bajar(elemento).some((parte) =>
+      leerNombres(parte).some((nombre) => /[\p{L}\p{N}]/u.test(nombre)),
+    );
+
+  const contenedoresQueLoNombran = (elemento: Element): Element[] => {
+    const relacionados = new Set([...subir(elemento), ...bajar(elemento)]);
+    const contenedores: Element[] = [];
+    let control: Element | null = null;
+    for (const contenedor of subir(elemento)) {
+      const esAnfitrion: boolean =
+        control !== null && contenedor.shadowRoot === control.getRootNode();
+      if (control && !esAnfitrion) continue;
+      const tieneOtroControl = bajar(contenedor).some(
+        (parte) => !relacionados.has(parte) && esAccionable(parte),
+      );
+      if (tieneOtroControl) break;
+      contenedores.push(contenedor);
+      if (esAccionable(contenedor) && tieneNombrePropio(contenedor)) control = contenedor;
+    }
+    return contenedores;
+  };
+
+  const examinar = (): Hallazgo => {
+    const objetivos = new Set([elegido]);
+    const relacionados = new Set<Element>();
+    for (const objetivo of objetivos) {
+      for (const elemento of [...subir(objetivo), ...bajar(objetivo)]) {
+        relacionados.add(elemento);
+        if (elemento instanceof HTMLLabelElement && elemento.control)
+          objetivos.add(elemento.control);
+      }
+    }
+    if (candidatos.some((candidato) => relacionados.has(candidato))) return 'prohibido';
+
+    const partes = [...objetivos].flatMap(bajar);
+    const nombrados = new Set([...partes, ...[...objetivos].flatMap(contenedoresQueLoNombran)]);
+    const esProhibido = (elemento: Element) =>
+      leerNombres(elemento).some((nombre) => nombres.some((expresion) => expresion.test(nombre)));
+    if ([...nombrados].some(esProhibido)) return 'prohibido';
+    return partes.some((parte) => parte.matches('iframe, frame, object, embed')) ? 'marco' : null;
+  };
+
+  let bloqueado: Hallazgo = null;
+  const bloquear = (evento: Event) => {
+    bloqueado ??= examinar();
+    if (!bloqueado) return;
+    evento.preventDefault();
+    evento.stopImmediatePropagation();
+  };
+  const terminar = () => {
+    for (const evento of eventos) removeEventListener(evento, bloquear, true);
+    return bloqueado;
+  };
+
+  const alEmpezar = examinar();
+  if (!alEmpezar) for (const evento of eventos) addEventListener(evento, bloquear, true);
+  return { alEmpezar, terminar };
 }
 
 async function esperarVisible(pagina: Page, selector: string): Promise<void> {
@@ -256,10 +424,11 @@ function exigirControlPermitido(control: Control, controlesProhibidos: ControlPr
 }
 
 function declaraLoMismo(control: Control, prohibido: ControlProhibido): boolean {
-  if (typeof prohibido === 'object' && 'selector' in prohibido) {
+  if (esPorSelector(prohibido)) {
     return 'selector' in control && control.selector.trim() === prohibido.selector.trim();
   }
-  if ('nombre' in control) return expresionDeProhibido(prohibido).test(control.nombre);
+  if ('nombre' in control)
+    return expresionDeProhibido(prohibido).test(normalizarNombre(control.nombre));
   if ('selector' in control) return false;
   return typeof prohibido === 'string'
     ? new RegExp(`^(?:${control.patron})$`, 'i').test(normalizarNombre(prohibido))
@@ -270,14 +439,22 @@ function errorDeProhibido(control: Control): Error {
   return new Error(`el control ${describirControl(control)} está prohibido y no se acciona`);
 }
 
-function expresionDeProhibido(prohibido: string | { patron: string }): RegExp {
-  const patron =
-    typeof prohibido === 'string'
-      ? normalizarNombre(prohibido)
-          .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-          .replaceAll(' ', '\\s+')
-      : prohibido.patron;
-  return new RegExp(`^\\s*(?:${patron})\\s*$`, 'is');
+function esPorSelector(prohibido: ControlProhibido): prohibido is { selector: string } {
+  return typeof prohibido === 'object' && 'selector' in prohibido;
+}
+
+function expresionDeProhibido(prohibido: NombreProhibido): RegExp {
+  return anclarProhibido(patronDeProhibido(prohibido));
+}
+
+function anclarProhibido(patron: string): RegExp {
+  return new RegExp(`^(?:${patron})$`, 'i');
+}
+
+function patronDeProhibido(prohibido: NombreProhibido): string {
+  return typeof prohibido === 'string'
+    ? normalizarNombre(prohibido).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    : normalizarNombre(prohibido.patron);
 }
 
 function normalizarNombre(nombre: string): string {
@@ -285,10 +462,9 @@ function normalizarNombre(nombre: string): string {
 }
 
 function exigirControlBienDeclarado(paso: Paso, control: Control): void {
-  const formas = ['nombre', 'patron', 'selector'].filter((forma) => forma in control);
-  if (formas.length !== 1) {
+  if (!tieneUnaSolaForma(control, FORMAS_DE_CONTROL)) {
     throw new Error(
-      `el paso ${paso.id} debe señalar cada control de una sola forma: por nombre, por patrón o por selector`,
+      `el paso ${paso.id} debe señalar cada control de una sola forma: rol y nombre, rol y patrón, o selector, posición y motivo`,
     );
   }
   if ('nombre' in control) return exigirTexto(paso, 'nombre', control.nombre);
@@ -304,9 +480,22 @@ function exigirControlBienDeclarado(paso: Paso, control: Control): void {
 }
 
 function exigirProhibidoBienDeclarado(paso: Paso, prohibido: ControlProhibido): void {
-  if (typeof prohibido === 'string') exigirTexto(paso, 'nombre', prohibido);
-  else if ('patron' in prohibido) exigirPatron(paso, prohibido.patron);
+  if (typeof prohibido === 'string') return exigirTexto(paso, 'nombre', prohibido);
+  if (!tieneUnaSolaForma(prohibido, FORMAS_DE_PROHIBIDO)) {
+    throw new Error(
+      `el paso ${paso.id} debe declarar cada control prohibido de una sola forma: nombre, patrón o selector`,
+    );
+  }
+  if ('patron' in prohibido) exigirPatron(paso, prohibido.patron);
   else exigirTexto(paso, 'selector', prohibido.selector);
+}
+
+function tieneUnaSolaForma(declarado: object, formas: string[][]): boolean {
+  const campos = Object.keys(declarado)
+    .filter((campo) => campo !== 'tipo')
+    .sort()
+    .join();
+  return formas.some((forma) => forma.toSorted().join() === campos);
 }
 
 function exigirPatron(paso: Paso, patron: string): void {

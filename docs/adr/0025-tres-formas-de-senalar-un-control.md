@@ -18,7 +18,7 @@ La segunda pasada de T-01 encontró controles que no se alcanzan por rol y nombr
 
 Se agrega el rol `radio`. Otro rol se agrega solo si un paso de T-01 lo necesita.
 
-`validarFlujo` rechaza los textos vacíos, los patrones mal escritos, las posiciones que no existen y un control que mezcla formas.
+`validarFlujo` rechaza los textos vacíos, los patrones mal escritos, las posiciones que no son `'ultimo'` ni un entero desde 1 y un control con campos de más de una forma, como `posicion` junto a `nombre`.
 
 ## Consecuencias
 

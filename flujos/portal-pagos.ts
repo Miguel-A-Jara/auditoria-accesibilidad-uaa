@@ -2,7 +2,7 @@ import type { AnonimizacionDeclarada, Flujo, SesionDeclarada } from '../src/tipo
 
 const INICIO_DE_SESION = 'https://pagos.uaa.edu.py/login';
 const TOTAL_DE_CUOTAS = 'app-details .parrafo_total';
-const VENTANA_DE_CUOTAS = `ion-modal ${TOTAL_DE_CUOTAS}`;
+const VENTANA_DE_CUOTAS = 'ion-modal app-details';
 const VENTANA_YA_ABIERTA =
   'body:not(:has(ion-loading)) ion-modal:not(:has(ion-backdrop[style*="pointer-events"]))';
 const SALIR_EN_LA_LISTA =

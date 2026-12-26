@@ -35,9 +35,9 @@ export async function recorrerEnLocal(
   navegador: Browser,
   { flujos, sesion, anonimizacion }: PortalDeclarado,
   responder: (direccion: URL) => string | undefined,
+  mensajes: string[] = [],
 ): Promise<RecorridoLocal> {
   const pedidos: string[] = [];
-  const mensajes: string[] = [];
   const estados: EstadoLocal[] = [];
   const conRespuestasLocales = {
     newContext: async (opciones: Parameters<Browser['newContext']>[0]) => {
@@ -57,7 +57,7 @@ export async function recorrerEnLocal(
   } as Browser;
 
   const valores = { credenciales: CREDENCIALES, curso: CURSO };
-  const anonimo = prepararAnonimizacion(anonimizacion, valores);
+  const anonimo = prepararAnonimizacion(anonimizacion, sesion ? valores : {});
   const [grupo] = agruparPorPortal(flujos, sesion ? [sesion] : [], [anonimizacion]);
   const recorrido = recorrerPortal(conRespuestasLocales, grupo!, {
     ...valores,

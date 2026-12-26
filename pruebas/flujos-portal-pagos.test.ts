@@ -32,11 +32,11 @@ const CON_SESION = `<app-menu><ion-menu>
 const VENTANA = `<ion-backdrop style="pointer-events: none"></ion-backdrop><app-details>${tabla}<button data-prohibido="aceptar">Aceptar</button>
   <button onclick="this.closest('ion-modal').remove()"><ion-icon role="img" aria-label="close"></ion-icon> Cancelar</button></app-details>`;
 
-const DATOS = Buffer.from(
-  JSON.stringify({ persona: PERSONA, conSesion: CON_SESION, ventana: VENTANA }),
-).toString('base64');
-
-const APLICACION = `<title>Pagos</title><style>
+const armarAplicacion = (ventana: string) => {
+  const datos = Buffer.from(
+    JSON.stringify({ persona: PERSONA, conSesion: CON_SESION, ventana }),
+  ).toString('base64');
+  return `<title>Pagos</title><style>
     .ion-page-hidden { display: none !important }
     ion-modal { position: fixed; inset: 0; background: white; z-index: 9 }
     ion-item, ion-row, ion-list, ion-header { display: block }
@@ -46,7 +46,7 @@ const APLICACION = `<title>Pagos</title><style>
   <div id="contenido"></div>
   <script>
     const { persona, conSesion, ventana } = JSON.parse(new TextDecoder().decode(
-      Uint8Array.from(atob('${DATOS}'), (letra) => letra.charCodeAt(0))));
+      Uint8Array.from(atob('${datos}'), (letra) => letra.charCodeAt(0))));
     const formulario = document.querySelector('app-login');
     const agregar = (etiqueta, html) => {
       const elemento = document.createElement(etiqueta);
@@ -71,16 +71,25 @@ const APLICACION = `<title>Pagos</title><style>
       formulario.classList.remove('ion-page-hidden');
     }
   </script>`;
+};
 
 describe('flujo del portal de pagos, con una aplicación local que lo imita', () => {
   let navegador: Browser;
   let recorrido: RecorridoLocal;
 
+  const recorrer = (ventana: string, mensajes?: string[]) => {
+    const aplicacion = armarAplicacion(ventana);
+    return recorrerEnLocal(
+      navegador,
+      pagos,
+      ({ pathname }) => (pathname === '/login' ? aplicacion : undefined),
+      mensajes,
+    );
+  };
+
   beforeAll(async () => {
     navegador = await chromium.launch({ channel: 'chromium' });
-    recorrido = await recorrerEnLocal(navegador, pagos, ({ pathname }) =>
-      pathname === '/login' ? APLICACION : undefined,
-    );
+    recorrido = await recorrer(VENTANA);
   }, 60_000);
 
   afterAll(async () => {
@@ -121,6 +130,14 @@ describe('flujo del portal de pagos, con una aplicación local que lo imita', ()
   it('espera a que la ventana termine de abrirse', () => {
     expect(recorrido.estados[2]!.html).toContain('<ion-backdrop></ion-backdrop>');
   });
+
+  it('cierra la ventana y la sesión aunque el total no llegue a mostrarse', async () => {
+    const mensajes: string[] = [];
+    const sinTotal = VENTANA.replace(/<p class="parrafo_total">.*<\/p>/, '');
+    expect(sinTotal).not.toBe(VENTANA);
+    await expect(recorrer(sinTotal, mensajes)).rejects.toThrow('parrafo_total');
+    expect(mensajes.slice(-2)).toEqual(recorrido.mensajes.slice(-2));
+  }, 30_000);
 
   it('usa todas las zonas declaradas', () => {
     expect(recorrido.zonasSinCoincidencias).toEqual([]);

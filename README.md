@@ -4,7 +4,7 @@ Herramienta de línea de comandos que audita la accesibilidad de los portales es
 
 Es el artefacto del Trabajo de Grado de Miguel Ángel Jara Acuña, Licenciatura en Ciencias Informáticas.
 
-**Estado actual:** recorre y audita los dos flujos públicos del sitio institucional, T1 y T2. Ya puede iniciar y cerrar sesión en eCampus, la UAApp web y el portal de pagos, pero sus flujos todavía no están declarados. Los indicadores, la propuesta de correcciones y el informe están declarados, pero sin implementar.
+**Estado actual:** recorre y audita los flujos del sitio institucional (T1 y T2) y de eCampus (T3 a T5). Ya puede iniciar y cerrar sesión en la UAApp web y el portal de pagos, pero sus flujos todavía no están declarados. Los indicadores, la propuesta de correcciones y el informe están declarados, pero sin implementar.
 
 La herramienta solo lee: no realiza acciones que modifiquen datos en los portales.
 
@@ -43,6 +43,9 @@ pnpm auditar --todos
 | ----- | --------------------------------------------------------------------------------------------------- |
 | `T1`  | Portada, listado de carreras, ficha de una carrera y ventana «Inscríbete ahora», sin enviarla       |
 | `T2`  | Servicios en línea, atención al estudiante, instructivos, formularios y solicitudes, medios de pago |
+| `T3`  | Portada de eCampus, inicio de sesión y recuperación de la contraseña, sin enviar los formularios    |
+| `T4`  | Mis cursos, área personal, un curso, sus avisos y el más antiguo de ellos, sin abrir el material    |
+| `T5`  | Resumen de calificaciones, detalle de un curso y calendario mensual                                 |
 
 | Opción     | Qué hace                                                                                      | Valor por defecto |
 | ---------- | --------------------------------------------------------------------------------------------- | ----------------- |

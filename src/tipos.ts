@@ -79,26 +79,33 @@ export interface Flujo {
   nombre: string;
   requiereSesion: boolean;
   provisional?: boolean;
+  controlesProhibidos?: ControlProhibido[];
   pasos: Paso[];
 }
 
 export interface Paso {
   id: string;
   descripcion: string;
-  accion:
-    | { tipo: 'navegar'; direccion: string }
-    | ({ tipo: 'clic' } & Control)
-    | { tipo: 'esperar'; selector: string };
+  accion: Accion;
   esperar: { selector: string; milisegundos?: number };
   componentes?: ComponenteDeclarado[];
-  controlesProhibidos?: string[];
+  controlesProhibidos?: ControlProhibido[];
   ultimoPermitido?: boolean;
 }
 
-export interface Control {
-  rol: 'button' | 'link';
-  nombre: string;
-}
+export type Accion =
+  | { tipo: 'navegar'; direccion: string }
+  | ({ tipo: 'clic' } & Control)
+  | { tipo: 'esperar'; selector: string };
+
+export type Rol = 'button' | 'link' | 'radio';
+
+export type Control =
+  | { rol: Rol; nombre: string }
+  | { rol: Rol; patron: string }
+  | { selector: string; posicion: number | 'ultimo'; motivo: string };
+
+export type ControlProhibido = string | { patron: string } | { selector: string };
 
 export type ComponenteDeclarado = CarruselDeclarado | AficheDeclarado;
 

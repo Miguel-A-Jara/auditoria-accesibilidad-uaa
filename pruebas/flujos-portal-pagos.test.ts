@@ -17,8 +17,9 @@ const PERSONA = {
   email: 'zutano@correo.test',
 };
 const MONTO = `Gs. ${NUMERO_PRIVADO}`;
+const FILA = `<ion-row><ion-col>${PRIVADO}</ion-col></ion-row>`;
 const tabla = `<ion-row class="title"><ion-col>Descripción</ion-col></ion-row>
-  <ion-row><ion-col>${PRIVADO}</ion-col></ion-row>
+  ${FILA}
   <ion-row class="row_total"><p class="parrafo_total">Total <b class="total-importe">${MONTO}</b></p></ion-row>`;
 const CON_SESION = `<app-menu><ion-menu>
     <ion-header><h6><strong>${PERSONA.username}</strong></h6>
@@ -34,7 +35,7 @@ const VENTANA = `<ion-backdrop style="pointer-events: none"></ion-backdrop><app-
 
 const armarAplicacion = (ventana: string) => {
   const datos = Buffer.from(
-    JSON.stringify({ persona: PERSONA, conSesion: CON_SESION, ventana }),
+    JSON.stringify({ persona: PERSONA, conSesion: CON_SESION, ventana, fila: FILA }),
   ).toString('base64');
   return `<title>Pagos</title><style>
     .ion-page-hidden { display: none !important }
@@ -45,7 +46,7 @@ const armarAplicacion = (ventana: string) => {
     <button onclick="entrar()">Ingresar</button><button data-prohibido="sin-contrasena">Pagos sin contraseña</button></app-login>
   <div id="contenido"></div>
   <script>
-    const { persona, conSesion, ventana } = JSON.parse(new TextDecoder().decode(
+    const { persona, conSesion, ventana, fila } = JSON.parse(new TextDecoder().decode(
       Uint8Array.from(atob('${datos}'), (letra) => letra.charCodeAt(0))));
     const formulario = document.querySelector('app-login');
     const agregar = (etiqueta, html) => {
@@ -62,8 +63,9 @@ const armarAplicacion = (ventana: string) => {
       setTimeout(() => aviso.remove(), 400);
     }
     function abrirCuotas() {
-      const fondo = agregar('ion-modal', ventana).querySelector('ion-backdrop');
-      setTimeout(() => fondo.removeAttribute('style'), 300);
+      const abierta = agregar('ion-modal', ventana);
+      setTimeout(() => abierta.querySelector('ion-backdrop').removeAttribute('style'), 300);
+      setTimeout(() => abierta.querySelector('[data-tarda]')?.insertAdjacentHTML('afterend', fila), 900);
     }
     function salir() {
       localStorage.clear();
@@ -131,11 +133,21 @@ describe('flujo del portal de pagos, con una aplicación local que lo imita', ()
     expect(recorrido.estados[2]!.html).toContain('<ion-backdrop></ion-backdrop>');
   });
 
-  it('cierra la ventana y la sesión aunque el total no llegue a mostrarse', async () => {
+  it('espera las cuotas si llegan después de abrirse la ventana', async () => {
+    const conDemora = VENTANA.replace(FILA, '').replace(
+      'class="title"',
+      'class="title" data-tarda',
+    );
+    const { estados } = await recorrer(conDemora);
+    const { html } = estados[2]!;
+    expect(html.slice(html.indexOf('<app-details>'))).toContain('<ion-col>Xxxxxxx</ion-col>');
+  }, 30_000);
+
+  it('cierra la ventana y la sesión aunque las cuotas no lleguen a mostrarse', async () => {
     const mensajes: string[] = [];
-    const sinTotal = VENTANA.replace(/<p class="parrafo_total">.*<\/p>/, '');
-    expect(sinTotal).not.toBe(VENTANA);
-    await expect(recorrer(sinTotal, mensajes)).rejects.toThrow('parrafo_total');
+    const sinCuotas = VENTANA.replace(FILA, '');
+    expect(sinCuotas).not.toBe(VENTANA);
+    await expect(recorrer(sinCuotas, mensajes)).rejects.toThrow('row_total');
     expect(mensajes.slice(-2)).toEqual(recorrido.mensajes.slice(-2));
   }, 30_000);
 

@@ -34,6 +34,6 @@ Un ADR aceptado no se reescribe. Si una decisión cambia, se escribe un ADR nuev
 | [0026](0026-acciones-sin-auditar.md) | Las acciones que no producen un estado se declaran como acciones sin auditar | Aceptada |
 | [0027](0027-prohibidos-sobre-el-elemento-real.md) | Los controles prohibidos se comprueban sobre el elemento real, justo antes de cada clic | Aceptada; 0028 la extiende al inicio y al cierre de sesión |
 | [0028](0028-sesion-por-portal-sin-guardarla.md) | La herramienta inicia y cierra la sesión de cada portal, una vez por ejecución y sin guardarla | Aceptada |
-| [0029](0029-configuracion-local-validada.md) | Las credenciales y el curso vienen de una configuración local validada, y ningún mensaje los muestra | Aceptada |
+| [0029](0029-configuracion-local-validada.md) | Las credenciales y el curso vienen de una configuración local validada, y ningún mensaje los muestra | Aceptada; 0030 exige `UAA_CURSO_ID` siempre que haya sesión |
 | [0030](0030-zonas-y-valores-de-la-sesion.md) | La anonimización combina zonas declaradas por portal y valores leídos de la sesión | Aceptada |
 | [0031](0031-verificar-cada-estado-guardado.md) | Cada estado guardado se verifica, y no se conserva si contiene un dato de la sesión | Aceptada |

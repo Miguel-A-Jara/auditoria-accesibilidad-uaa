@@ -20,6 +20,7 @@ Después de guardar cada estado, la herramienta lee todos sus archivos de texto,
 - Lo que ya está enmascarado no cuenta.
 - Las fechas que escribe la herramienta no se comparan con los valores de la sesión: un identificador de tres cifras podría coincidir con los milisegundos.
 - Los números y los montos no se buscan dentro de `script` ni de `style`, donde casi todos son versiones y medidas. Los correos y los valores de la sesión, sí.
+- Los números de las medidas y los colores de CSS no cuentan, tampoco para los valores de la sesión: son los que la anonimización conserva (ADR 0030).
 
 **Estados sin verificar.** Si un paso falla antes de verificarse, por cualquier motivo, su carpeta se borra. Esto reemplaza una consecuencia del ADR 0020: si la auditoría falla, el HTML ya no queda guardado.
 

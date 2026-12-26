@@ -71,7 +71,7 @@ cp .env.example .env
 | `UAA_CONTRASENA` | Contraseña de los portales. Si tiene espacios, `#` o comillas, escríbela entre comillas simples. |
 | `UAA_CURSO_ID`   | Número de un curso de eCampus: el valor de `id` en la dirección de su página                     |
 
-Solo hacen falta las que usan los flujos elegidos; `T1` y `T2` no usan ninguna. Si falta alguna, la herramienta la pide antes de empezar, sin mostrar la contraseña. Si la terminal no es interactiva, termina con error ([ADR 0029](docs/adr/0029-configuracion-local-validada.md)).
+Los flujos con sesión necesitan las tres: el número del curso también se usa para anonimizar. `T1` y `T2` no usan ninguna. Si falta alguna, la herramienta la pide antes de empezar, sin mostrar la contraseña. Si la terminal no es interactiva, termina con error ([ADR 0029](docs/adr/0029-configuracion-local-validada.md)).
 
 Para comprobar las credenciales y el inicio y el cierre de sesión de un portal, sin auditar ni guardar nada:
 

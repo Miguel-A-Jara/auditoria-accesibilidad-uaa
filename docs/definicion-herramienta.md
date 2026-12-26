@@ -95,7 +95,7 @@ Estos nombres son definitivos. El libro los copia tal cual.
 | `recorrido` | `recorrerCarrusel` | Avanza un carrusel con su control hasta procesar todas sus diapositivas y repite la que cambió mientras se procesaba | T-05 |
 | `captura` | `capturarEstado` | Guarda el HTML renderizado justo antes de auditar y la captura de pantalla después | T-02 (mínimo), T-05 |
 | `captura` | `capturarComponente` | Guarda el fragmento de HTML, la imagen y el texto alternativo de un componente | T-05 |
-| `captura` | `detectarDocumentos` | Reúne los enlaces a documentos descargables del estado, sin pedirlos al servidor | T-05 |
+| `captura` | `detectarDocumentos` | Reúne los enlaces a documentos descargables del estado, sin pedirlos al servidor. Los ubica antes de anonimizar y los lee después | T-05, T-08 |
 | `captura` | `anonimizarCaptura` | Reemplaza en la página abierta los datos personales de las zonas declaradas y los valores de la sesión, antes de guardar, auditar y tomar la imagen | T-08 |
 | `anonimizacion` | `validarAnonimizacion` | Comprueba las zonas y los orígenes de los valores de un portal antes de abrir el navegador | T-08 |
 | `anonimizacion` | `prepararAnonimizacion` | Entrega las operaciones de un portal: leer los valores de la sesión, anonimizar, limpiar y restaurar la dirección, e informar las zonas sin coincidencias | T-08 |
@@ -329,7 +329,7 @@ export interface ZonaPersonal {
   selector: string;              // selector CSS; si no coincide, se ignora y se informa al final
   texto?: boolean;
   atributos?: string[];          // 'title', 'alt', 'href'...; nunca 'id', 'src' ni 'srcset'
-  imagen?: boolean;              // imagen neutra del mismo tamaño
+  imagen?: boolean;              // imagen neutra del mismo tamaño, tambien dentro de un shadow DOM
 }
 
 export type DatoDeSesion = 'nombre' | 'identificador' | 'claveDeSesion' | 'documento' | 'correo';

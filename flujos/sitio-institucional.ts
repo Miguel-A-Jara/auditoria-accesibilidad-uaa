@@ -1,4 +1,23 @@
-import type { Flujo } from '../src/tipos.ts';
+import type { AnonimizacionDeclarada, Flujo } from '../src/tipos.ts';
+
+const MOVIL_E_INTERNO = '.uaa-faculty-schedule-item tbody td:nth-last-child(-n+2)';
+
+export const anonimizacion = {
+  portal: 'sitio-institucional',
+  zonas: [
+    { selector: '.uaa-page-side-panel .uaa-page-eyebrow + p.mb-2', texto: true },
+    {
+      selector: '.uaa-page-side-panel a[href^="mailto:"]',
+      texto: true,
+      atributos: ['href'],
+    },
+    { selector: '.uaa-contact-card__value', texto: true },
+    { selector: '.uaa-contact-card__value a', atributos: ['href'] },
+    { selector: '.uaa-faculty-schedule-item h4', texto: true },
+    { selector: MOVIL_E_INTERNO, texto: true },
+    { selector: `${MOVIL_E_INTERNO} a`, atributos: ['href'] },
+  ],
+} satisfies AnonimizacionDeclarada;
 
 export const flujos = [
   {

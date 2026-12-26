@@ -10,7 +10,7 @@ export const NUMERO_PRIVADO = '7391';
 
 export interface PortalDeclarado {
   flujos: Flujo[];
-  sesion: SesionDeclarada;
+  sesion?: SesionDeclarada;
   anonimizacion: AnonimizacionDeclarada;
 }
 
@@ -58,7 +58,7 @@ export async function recorrerEnLocal(
 
   const valores = { credenciales: CREDENCIALES, curso: CURSO };
   const anonimo = prepararAnonimizacion(anonimizacion, valores);
-  const [grupo] = agruparPorPortal(flujos, [sesion], [anonimizacion]);
+  const [grupo] = agruparPorPortal(flujos, sesion ? [sesion] : [], [anonimizacion]);
   const recorrido = recorrerPortal(conRespuestasLocales, grupo!, {
     ...valores,
     contexto: {},

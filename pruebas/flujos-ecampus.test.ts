@@ -10,6 +10,7 @@ import {
 } from './recorrido-local.ts';
 
 const PERSONA = { nombre: 'Zutano Perengano', identificador: '48213', clave: 'cLaVeFaLsA' };
+const AUTOR = '60917';
 const FOTO = `<img src="data:," width="9" height="9" alt="${PRIVADO}" title="${PRIVADO}"`;
 const PEGADA = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><text>${PRIVADO}</text></svg>`)}`;
 const ADJUNTOS = `<a href="mailto:${PRIVADO}@portal.test" title="${PRIVADO}">${PRIVADO}</a>
@@ -87,20 +88,20 @@ const PAGINAS: Record<string, string> = {
   '/mod/forum/view.php?id=5': conSesion(
     'Avisos',
     `<nav class="breadcrumb"><a href="/course/view.php?id=${CURSO}" title="${PRIVADO}">${PRIVADO}</a></nav>
-    <table class="discussion-list"><tbody>${[2, 1]
+    <div data-initialuserid="${AUTOR}"><table class="discussion-list"><tbody>${[2, 1]
       .map(
         (aviso) => `<tr class="discussion">
         <td><button data-prohibido="favorita-${aviso}">Marcar como favorita esta discusión</button></td>
         <th class="topic"><a href="/mod/forum/discuss.php?d=${aviso}">Aviso ${aviso}</a></th>
         <td class="author-info">${FOTO} class="userpicture"><span class="text-truncate">${PRIVADO}</span></td></tr>`,
       )
-      .join('')}</tbody></table>`,
+      .join('')}</tbody></table></div>`,
   ),
   '/mod/forum/discuss.php?d=1': conSesion(
     'Aviso',
     `<button data-prohibido="menu">Activar el menú de discusión</button>
     <article class="forum-post-container"><header>${FOTO}>
-      <a href="/user/view.php?id=9">${PRIVADO}</a></header>
+      <a href="https://e.uaa.edu.py/user/view.php?id=${AUTOR}&amp;course=${CURSO}">${PRIVADO}</a></header>
       <div aria-label="Aviso de ${PRIVADO}"><div class="post-content-container">Para ${PRIVADO} ${ADJUNTOS}</div></div>
       <a data-region="post-action" href="#" aria-label="Enlace permanente a esta publicación">Enlace permanente</a></article>`,
   ),
@@ -177,6 +178,7 @@ describe('flujos de eCampus, con páginas locales que imitan el portal', { timeo
     const datos = [
       PRIVADO,
       NUMERO_PRIVADO,
+      AUTOR,
       ...Object.values(PERSONA),
       ...Object.values(CREDENCIALES),
       CURSO,
@@ -197,6 +199,14 @@ describe('flujos de eCampus, con páginas locales que imitan el portal', { timeo
     expect(html).not.toContain(PEGADA);
     expect(html).toMatch(
       /<img src="data:image\/svg\+xml,[^"]*%23ccc[^"]*" alt="Xxxxxxx" title="Xxxxxxx">/,
+    );
+  });
+
+  it('enmascara el número de usuario del autor del aviso en el listado y en su enlace', () => {
+    const buscar = (id: string) => recorrido.estados.find(({ paso }) => paso === id)!.html;
+    expect(buscar('T4-04')).toContain('data-initialuserid="00000"');
+    expect(buscar('T4-05')).toMatch(
+      /<a href="https:\/\/e\.uaa\.edu\.py\/xxxx\/xxxx\.xxx\?xx=00000&amp;xxxxxx=0+">Xxxxxxx<\/a>/,
     );
   });
 

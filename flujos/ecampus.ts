@@ -81,7 +81,12 @@ export const anonimizacion = {
       atributos: ['title'],
     },
     { selector: '.discussion-list .author-info .text-truncate', texto: true },
-    { selector: 'article header a[href*="/user/view.php"]', texto: true },
+    { selector: '[data-initialuserid]', atributos: ['data-initialuserid'] },
+    {
+      selector: 'article header a[href*="/user/view.php"]',
+      texto: true,
+      atributos: ['href'],
+    },
     { selector: 'article header img', imagen: true, atributos: ['alt', 'title'] },
     {
       selector: 'article [aria-label]:not([data-region="post-action"])',

@@ -37,7 +37,7 @@ Un ADR aceptado no se reescribe. Si una decisión cambia, se escribe un ADR nuev
 | [0029](0029-configuracion-local-validada.md) | Las credenciales y el curso vienen de una configuración local validada, y ningún mensaje los muestra | Aceptada; 0030 exige `UAA_CURSO_ID` siempre que haya sesión |
 | [0030](0030-zonas-y-valores-de-la-sesion.md) | La anonimización combina zonas declaradas por portal y valores leídos de la sesión | Aceptada; 0038 y 0042 agregan las pantallas sin datos y 0041 limita dónde se buscan los valores |
 | [0031](0031-verificar-cada-estado-guardado.md) | Cada estado guardado se verifica, y no se conserva si contiene un dato de la sesión | Aceptada |
-| [0032](0032-ajustes-de-ecampus.md) | Las zonas y la espera de eCampus se ajustan a lo que encontró la primera ejecución | Aceptada; 0039 agrega la línea de tiempo a la espera de T4-02 y 0043 enmascara los enlaces y las imágenes del contenido |
+| [0032](0032-ajustes-de-ecampus.md) | Las zonas y la espera de eCampus se ajustan a lo que encontró la primera ejecución | Aceptada; 0039 agrega la línea de tiempo a la espera de T4-02, 0043 enmascara los enlaces y las imágenes del contenido y 0045, el número de usuario del autor de un aviso |
 | [0033](0033-colores-de-la-malla.md) | T8-02 conserva los colores de las filas de la malla | Aceptada |
 | [0034](0034-espera-cualquier-elemento-visible.md) | Un paso está listo cuando cualquier elemento que coincide es visible | Aceptada |
 | [0035](0035-pantalla-lista-en-la-uaapp-web.md) | Los pasos con sesión de la UAApp web esperan a que la pantalla esté lista | Aceptada; 0039 exige que no quede relleno |
@@ -50,3 +50,4 @@ Un ADR aceptado no se reescribe. Si una decisión cambia, se escribe un ADR nuev
 | [0042](0042-estructura-vacia-conocida.md) | Una pantalla relevada sin datos se compara con su estructura vacía | Aceptada |
 | [0043](0043-enlaces-e-imagenes-del-contenido.md) | En eCampus se enmascaran también los enlaces y las imágenes del contenido | Aceptada |
 | [0044](0044-t11-03-espera-una-fila.md) | T11-03 espera una fila de la tabla de cuotas | Aceptada |
+| [0045](0045-numero-de-usuario-del-autor.md) | En eCampus se enmascara el número de usuario del autor de un aviso | Aceptada |

@@ -3,9 +3,16 @@ import type { AnonimizacionDeclarada, Flujo, SesionDeclarada } from '../src/tipo
 const TARJETAS_DE_CURSOS = '[data-region=courses-view] [data-region=course-content] a.coursename';
 const LINEA_DE_TIEMPO_CARGANDO =
   '.block_timeline .tab-pane.active [data-region="event-list-loading-placeholder"]:not(.hidden)';
+const ACTIVIDADES_DE_LA_LINEA = '.block_timeline [data-region="event-list-content"]';
 const CAMBIAN_EL_AVANCE = [
   { selector: '[data-action=toggle-manual-completion]' },
   { patron: String.raw`.*Presione para deshacer\.` },
+];
+
+const enmascararContenido = (selector: string) => [
+  { selector, texto: true },
+  { selector: `${selector} a`, atributos: ['href', 'title'] },
+  { selector: `${selector} img`, imagen: true, atributos: ['alt', 'title'] },
 ];
 
 export const sesion = {
@@ -65,7 +72,8 @@ export const anonimizacion = {
       texto: true,
       atributos: ['title', 'aria-label'],
     },
-    { selector: '.block_timeline [data-region="event-list-content"]', texto: true },
+    { selector: ACTIVIDADES_DE_LA_LINEA, texto: true },
+    { selector: `${ACTIVIDADES_DE_LA_LINEA} a`, atributos: ['title', 'aria-label'] },
     { selector: '#course-header-banner-text', texto: true },
     {
       selector: '.breadcrumb a[href*="/course/view.php"]',
@@ -79,7 +87,7 @@ export const anonimizacion = {
       selector: 'article [aria-label]:not([data-region="post-action"])',
       atributos: ['aria-label'],
     },
-    { selector: 'article .post-content-container', texto: true },
+    ...enmascararContenido('article .post-content-container'),
     { selector: '#overview-grade tbody td.c0 a', texto: true },
     { selector: '#overview-grade tbody td.c1', texto: true },
     { selector: '.user-heading h2', texto: true },
@@ -88,7 +96,7 @@ export const anonimizacion = {
     { selector: 'table.user-grade td.column-percentage', texto: true },
     { selector: 'table.user-grade td.column-weight', texto: true },
     { selector: 'table.user-grade td.column-contributiontocoursetotal', texto: true },
-    { selector: 'table.user-grade td.column-feedback', texto: true },
+    ...enmascararContenido('table.user-grade td.column-feedback'),
   ],
   valores: [
     { dato: 'nombre', selector: '.logininfo a[href*="/user/profile.php"]' },

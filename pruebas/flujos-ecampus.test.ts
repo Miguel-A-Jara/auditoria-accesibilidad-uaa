@@ -11,6 +11,9 @@ import {
 
 const PERSONA = { nombre: 'Zutano Perengano', identificador: '48213', clave: 'cLaVeFaLsA' };
 const FOTO = `<img src="data:," width="9" height="9" alt="${PRIVADO}" title="${PRIVADO}"`;
+const PEGADA = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><text>${PRIVADO}</text></svg>`)}`;
+const ADJUNTOS = `<a href="mailto:${PRIVADO}@portal.test" title="${PRIVADO}">${PRIVADO}</a>
+  <img src="${PEGADA}" alt="${PRIVADO}" title="${PRIVADO}">`;
 const EVENTO = `<a data-action="view-event" href="#" title="${PRIVADO}">${PRIVADO}</a>`;
 const CALENDARIO = `<select class="cal_courses_flt"><option value="1">Todos</option>
     <option value="2">${PRIVADO}</option></select>
@@ -68,7 +71,7 @@ const PAGINAS: Record<string, string> = {
       <div class="block_timeline"><div class="tab-pane active"><div data-region="event-list-loading-placeholder">…</div>
         <div data-region="event-list-content"></div></div></div>
       <script>setTimeout(() => {
-        document.querySelector('[data-region="event-list-content"]').textContent = atob('${btoa(PRIVADO)}');
+        document.querySelector('[data-region="event-list-content"]').innerHTML = '<a href="/mod/assign/view.php" title="PRIVADO" aria-label="PRIVADO de PRIVADO">PRIVADO</a>'.replaceAll('PRIVADO', atob('${btoa(PRIVADO)}'));
         document.querySelector('[data-region="event-list-loading-placeholder"]').classList.add('hidden');
       }, 900);</script>
       <div class="block_calendar_month">${CALENDARIO}<button data-prohibido="evento">Nuevo evento</button></div></div>`,
@@ -98,7 +101,7 @@ const PAGINAS: Record<string, string> = {
     `<button data-prohibido="menu">Activar el menú de discusión</button>
     <article class="forum-post-container"><header>${FOTO}>
       <a href="/user/view.php?id=9">${PRIVADO}</a></header>
-      <div aria-label="Aviso de ${PRIVADO}"><div class="post-content-container">Para ${PRIVADO}</div></div>
+      <div aria-label="Aviso de ${PRIVADO}"><div class="post-content-container">Para ${PRIVADO} ${ADJUNTOS}</div></div>
       <a data-region="post-action" href="#" aria-label="Enlace permanente a esta publicación">Enlace permanente</a></article>`,
   ),
   '/grade/report/overview/index.php': conSesion(
@@ -115,7 +118,7 @@ const PAGINAS: Record<string, string> = {
       ${['grade', 'percentage', 'weight', 'contributiontocoursetotal', 'feedback']
         .map(
           (columna) =>
-            `<td class="column-${columna}" headers="row_${PERSONA.identificador}">${NUMERO_PRIVADO} ${PRIVADO}</td>`,
+            `<td class="column-${columna}" headers="row_${PERSONA.identificador}">${NUMERO_PRIVADO} ${PRIVADO} ${columna === 'feedback' ? ADJUNTOS : ''}</td>`,
         )
         .join('')}</tr></table>`,
   ),
@@ -185,7 +188,16 @@ describe('flujos de eCampus, con páginas locales que imitan el portal', { timeo
 
   it('espera a que cargue la línea de tiempo', () => {
     const area = recorrido.estados.find(({ paso }) => paso === 'T4-02')!.html;
-    expect(area).toContain('<div data-region="event-list-content">Xxxxxxx</div>');
+    expect(area).toContain('title="Xxxxxxx" aria-label="Xxxxxxx xx Xxxxxxx">Xxxxxxx</a></div>');
+  });
+
+  it.each(['T4-05', 'T5-02'])('enmascara los enlaces y las imágenes del contenido de %s', (id) => {
+    const { html } = recorrido.estados.find(({ paso }) => paso === id)!;
+    expect(html).toContain('<a href="mailto:Xxxxxxx@xxxxxx.xxxx" title="Xxxxxxx">');
+    expect(html).not.toContain(PEGADA);
+    expect(html).toMatch(
+      /<img src="data:image\/svg\+xml,[^"]*%23ccc[^"]*" alt="Xxxxxxx" title="Xxxxxxx">/,
+    );
   });
 
   it('espera los elementos recientes y conserva la etiqueta del enlace permanente', () => {

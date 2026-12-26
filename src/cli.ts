@@ -12,6 +12,7 @@ import {
   guardarEjecucion,
   guardarEstado,
 } from './almacenamiento.ts';
+import { type AnonimizacionDelPortal, prepararAnonimizacion } from './anonimizacion.ts';
 import { auditarComponente, auditarEstado, ETIQUETAS_AXE } from './auditoria.ts';
 import { capturarComponente, capturarEstado, detectarDocumentos } from './captura.ts';
 import {
@@ -35,6 +36,7 @@ import {
 import { describirControl, recorrerCarrusel } from './recorrido.ts';
 import type {
   AccionSinAuditar,
+  AnonimizacionDeclarada,
   ComponenteCapturado,
   ComponenteDeclarado,
   Ejecucion,
@@ -47,6 +49,7 @@ import type {
   TemaColor,
   Violacion,
 } from './tipos.ts';
+import { describirAdvertencia, verificarEstado } from './verificacion.ts';
 
 const RAIZ = resolve(import.meta.dirname, '..');
 const VENTANA = { width: 1366, height: 768 };
@@ -63,6 +66,7 @@ Portales: ${PORTALES.join(', ')}`;
 interface Catalogo {
   flujos: Flujo[];
   sesiones: SesionDeclarada[];
+  anonimizaciones: AnonimizacionDeclarada[];
 }
 
 async function principal(): Promise<void> {
@@ -83,9 +87,9 @@ async function principal(): Promise<void> {
   switch (positionals[0]) {
     case 'auditar': {
       if (formas.length !== 1) throw new Error(USO);
-      const { flujos, sesiones } = await leerCatalogo();
+      const { flujos, sesiones, anonimizaciones } = await leerCatalogo();
       const elegidos = elegirFlujos(flujos, values.flujo, portal);
-      return auditar(agruparPorPortal(elegidos, sesiones), pausa);
+      return auditar(agruparPorPortal(elegidos, sesiones, anonimizaciones), pausa);
     }
     case 'probar-sesion': {
       if (formas.length !== 1 || !portal) throw new Error(USO);
@@ -156,17 +160,23 @@ async function auditar(portales: PortalPorRecorrer[], pausaMilisegundos: number)
     await guardarEjecucion(ejecucion);
 
     for (const grupo of portales) {
+      const anonimizacion = prepararAnonimizacion(grupo.anonimizacion, opciones);
       for await (const alcanzado of recorrerPortal(navegador, grupo, opciones)) {
         const { paso } = alcanzado;
         for (const accion of paso.accionesSinAuditar ?? []) {
           console.log(`Acción sin auditar, antes de ${paso.id}: ${describirAccion(accion)}`);
         }
         console.log(`Auditando ${paso.id}: ${paso.descripcion}`);
-        const estado = await auditarPaso(alcanzado, ejecucion.id);
+        const estado = await auditarPaso(alcanzado, ejecucion.id, anonimizacion);
         console.log(
           `  ${estado.violaciones.length} violaciones, ${estado.componentes.length} componentes, ${estado.documentos.length} documentos`,
         );
         for (const { severidad } of estado.violaciones) conteo[severidad] += 1;
+      }
+      for (const selector of anonimizacion.zonasSinCoincidencias()) {
+        console.warn(
+          `Aviso: la zona «${selector}» del portal «${grupo.portal}» no coincidió en ningún paso`,
+        );
       }
     }
 
@@ -213,47 +223,71 @@ async function describirEjecucion(
   };
 }
 
-async function capturarYAuditar(pagina: Page, paso: Paso, carpeta: string) {
+async function capturarYAuditar(
+  pagina: Page,
+  paso: Paso,
+  carpeta: string,
+  anonimizacion: AnonimizacionDelPortal,
+) {
   const declarados = paso.componentes ?? [];
-  const documentos = await detectarDocumentos(pagina);
-  const capturadoEn = new Date().toISOString();
-  const { archivos, auditoria } = await capturarEstado(pagina, carpeta, () =>
-    auditarEstado(pagina, declarados),
-  );
+  const anonimizar = () => anonimizacion.anonimizar(pagina);
+  const { direccion, restaurar } = await anonimizacion.limpiarDireccion(pagina);
+  try {
+    const capturadoEn = new Date().toISOString();
+    const { archivos, auditoria } = await capturarEstado(
+      pagina,
+      carpeta,
+      () => auditarEstado(pagina, declarados),
+      anonimizar,
+    );
+    const documentos = await detectarDocumentos(pagina);
 
-  const auditados: ComponenteAuditado[] = [];
-  for (const declarado of declarados) {
-    const encontrados = await auditarComponentes(pagina, paso, declarado, carpeta);
-    informarDiferencia(declarado, encontrados.length);
-    auditados.push(...encontrados);
+    const auditados: ComponenteAuditado[] = [];
+    for (const declarado of declarados) {
+      const encontrados = await auditarComponentes(pagina, paso, declarado, carpeta, anonimizar);
+      informarDiferencia(declarado, encontrados.length);
+      auditados.push(...encontrados);
+    }
+    return { capturadoEn, direccion, documentos, archivos, auditoria, auditados };
+  } finally {
+    await restaurar();
   }
-  return { capturadoEn, documentos, archivos, auditoria, auditados };
 }
 
 async function auditarPaso(
+  alcanzado: PasoAlcanzado,
+  idEjecucion: string,
+  anonimizacion: AnonimizacionDelPortal,
+): Promise<EstadoCapturado> {
+  const { flujo, paso } = alcanzado;
+  const carpeta = carpetaEstado(idEjecucion, flujo.codigo, paso.id);
+  try {
+    const estado = await capturarPaso(alcanzado, idEjecucion, carpeta, anonimizacion);
+    const advertencias = await verificarEstado(carpeta, anonimizacion.valoresBuscados());
+    for (const advertencia of advertencias) {
+      console.warn(`  Aviso: ${describirAdvertencia(advertencia)}`);
+    }
+    return estado;
+  } catch (error) {
+    await rm(carpeta, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+async function capturarPaso(
   { pagina, flujo, paso, conSesion, exigirSesionVigente }: PasoAlcanzado,
   idEjecucion: string,
+  carpeta: string,
+  anonimizacion: AnonimizacionDelPortal,
 ): Promise<EstadoCapturado> {
-  const carpeta = carpetaEstado(idEjecucion, flujo.codigo, paso.id);
-  const exigirSesionODescartar = async () => {
-    try {
+  if (conSesion) await anonimizacion.leerValores(pagina, paso.id);
+  const { capturadoEn, direccion, documentos, archivos, auditoria, auditados } =
+    await capturarYAuditar(pagina, paso, carpeta, anonimizacion).catch(async (error: unknown) => {
+      await pagina.waitForLoadState('load').catch(() => {});
       await exigirSesionVigente();
-    } catch (error) {
-      await rm(carpeta, { recursive: true, force: true });
       throw error;
-    }
-  };
-
-  const { capturadoEn, documentos, archivos, auditoria, auditados } = await capturarYAuditar(
-    pagina,
-    paso,
-    carpeta,
-  ).catch(async (error: unknown) => {
-    await pagina.waitForLoadState('load').catch(() => {});
-    await exigirSesionODescartar();
-    throw error;
-  });
-  await exigirSesionODescartar();
+    });
+  await exigirSesionVigente();
 
   const estado: EstadoCapturado = {
     idEjecucion,
@@ -261,7 +295,7 @@ async function auditarPaso(
     flujo: flujo.codigo,
     paso: paso.id,
     descripcion: paso.descripcion,
-    direccion: quitarParametros(pagina.url()),
+    direccion: quitarParametros(direccion),
     requiereSesion: conSesion,
     accionesSinAuditar: (paso.accionesSinAuditar ?? []).map(prepararRegistro),
     capturadoEn,
@@ -289,6 +323,7 @@ async function auditarComponentes(
   paso: Paso,
   declarado: ComponenteDeclarado,
   carpeta: string,
+  anonimizar: () => Promise<void>,
 ): Promise<ComponenteAuditado[]> {
   const auditar = async (elemento: Locator, indice: number) => {
     const id = `${declarado.prefijo}${indice + 1}`;
@@ -297,6 +332,7 @@ async function auditarComponentes(
       carpeta,
       id,
       () => auditarComponente(elemento, id),
+      anonimizar,
     );
     const { zona: selector, violaciones, axeCrudo } = auditoria;
     const componente: ComponenteCapturado = {
@@ -342,11 +378,15 @@ async function leerCatalogo(): Promise<Catalogo> {
         import(pathToFileURL(join(carpeta, nombre)).href) as Promise<{
           flujos?: Flujo[];
           sesion?: SesionDeclarada;
+          anonimizacion?: AnonimizacionDeclarada;
         }>,
     ),
   );
   const flujos = modulos.flatMap((modulo) => modulo.flujos ?? []);
   const sesiones = modulos.flatMap(({ sesion }) => (sesion ? [sesion] : []));
+  const anonimizaciones = modulos.flatMap(({ anonimizacion }) =>
+    anonimizacion ? [anonimizacion] : [],
+  );
   exigirSinRepetir(
     'el flujo',
     flujos.map(({ codigo }) => codigo),
@@ -355,7 +395,11 @@ async function leerCatalogo(): Promise<Catalogo> {
     'la sesión del portal',
     sesiones.map(({ portal }) => portal),
   );
-  return { flujos, sesiones };
+  exigirSinRepetir(
+    'la anonimización del portal',
+    anonimizaciones.map(({ portal }) => portal),
+  );
+  return { flujos, sesiones, anonimizaciones };
 }
 
 function exigirSinRepetir(que: string, nombres: string[]): void {

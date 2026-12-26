@@ -1,5 +1,6 @@
 import { setTimeout as pausar } from 'node:timers/promises';
 import type { Browser, BrowserContextOptions, Page } from 'playwright';
+import { validarAnonimizacion } from './anonimizacion.ts';
 import {
   exigirControlPermitido,
   iniciaSesion,
@@ -16,7 +17,13 @@ import {
   type SesionDelPortal,
   validarSesion,
 } from './sesion.ts';
-import type { ControlProhibido, Flujo, Portal, SesionDeclarada } from './tipos.ts';
+import type {
+  AnonimizacionDeclarada,
+  ControlProhibido,
+  Flujo,
+  Portal,
+  SesionDeclarada,
+} from './tipos.ts';
 
 export const PORTALES: Portal[] = ['sitio-institucional', 'ecampus', 'uaapp-web', 'portal-pagos'];
 
@@ -24,6 +31,7 @@ export interface PortalPorRecorrer {
   portal: Portal;
   flujos: Flujo[];
   sesion?: SesionDeclarada;
+  anonimizacion?: AnonimizacionDeclarada;
 }
 
 export interface OpcionesDelPortal {
@@ -45,15 +53,22 @@ export interface PasoAlcanzado {
 export function agruparPorPortal(
   flujos: Flujo[],
   sesiones: SesionDeclarada[],
+  anonimizaciones: AnonimizacionDeclarada[] = [],
 ): PortalPorRecorrer[] {
   return PORTALES.flatMap((portal) => {
     const propios = flujos.filter((flujo) => flujo.portal === portal);
     if (propios.length === 0) return [];
     const sesion = sesiones.find((declarada) => declarada.portal === portal);
+    const anonimizacion = anonimizaciones.find((declarada) => declarada.portal === portal);
     const flujosEnOrden = propios
       .toSorted(compararFlujos)
       .map((flujo) => agregarProhibidos(flujo, sesion?.controlesProhibidos));
-    const grupo = { portal, flujos: flujosEnOrden, ...(sesion && { sesion }) };
+    const grupo = {
+      portal,
+      flujos: flujosEnOrden,
+      ...(sesion && { sesion }),
+      ...(anonimizacion && { anonimizacion }),
+    };
     validarPortal(grupo);
     return [grupo];
   });
@@ -180,11 +195,17 @@ function describirCierre(cierre: Exclude<Cierre, 'sin sesión'>, portal: Portal)
   return `Aviso: la sesión del portal «${portal}» pudo quedar abierta. Revísala a mano`;
 }
 
-function validarPortal({ portal, flujos, sesion }: PortalPorRecorrer): void {
+function validarPortal({ portal, flujos, sesion, anonimizacion }: PortalPorRecorrer): void {
   for (const flujo of flujos) validarFlujo(flujo);
+  if (anonimizacion) validarAnonimizacion(anonimizacion);
   if (!flujos.some((flujo) => flujo.requiereSesion)) return;
   if (!sesion) throw errorSinSesion(portal);
   validarSesion(sesion);
+  if (!anonimizacion?.valores?.length) {
+    throw new Error(
+      `el portal «${portal}» no declara en flujos/ de dónde se leen los datos personales de la sesión, así que no se pueden auditar sus flujos con sesión`,
+    );
+  }
 
   const conInicio = flujos.filter(iniciaSesion);
   if (conInicio.length > 1) {

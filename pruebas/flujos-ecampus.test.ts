@@ -9,7 +9,7 @@ import {
   recorrerEnLocal,
 } from './recorrido-local.ts';
 
-const PERSONA = { nombre: `Zutano ${PRIVADO}`, identificador: '48213', clave: 'cLaVeFaLsA' };
+const PERSONA = { nombre: 'Zutano Perengano', identificador: '48213', clave: 'cLaVeFaLsA' };
 const FOTO = `<img src="data:," width="9" height="9" alt="${PRIVADO}" title="${PRIVADO}"`;
 const EVENTO = `<a data-action="view-event" href="#" title="${PRIVADO}">${PRIVADO}</a>`;
 const CALENDARIO = `<select class="cal_courses_flt"><option value="1">Todos</option>
@@ -49,7 +49,7 @@ const PAGINAS: Record<string, string> = {
     '<form id="res"><input id="username"><button data-prohibido="enviar">Enviar</button></form>',
   '/my/courses.php': conSesion(
     'Mis cursos',
-    `<div class="page-context-header"><h1>¡Hola, ${PERSONA.nombre}!</h1></div>
+    `<div class="headerandnav"><h2>¡Hola, ${PRIVADO}!</h2></div>
     <div data-region="courses-view"><div data-region="course-content">
       <a class="coursename" href="#"><span class="sr-only">Nombre del curso</span>
         <span class="multiline" title="${PRIVADO}">${PRIVADO}</span></a>
@@ -61,7 +61,10 @@ const PAGINAS: Record<string, string> = {
   '/my/': conSesion(
     'Área personal',
     `<div id="block-region-content">
-      <div class="block_recentlyaccesseditems"><a href="#" title="${PRIVADO}">${PRIVADO}</a></div>
+      <div class="block_recentlyaccesseditems" hidden></div>
+      <script>setTimeout(() => {
+        document.querySelector('.block_recentlyaccesseditems').innerHTML = '<a href="#" title="PRIVADO">PRIVADO</a>'.replaceAll('PRIVADO', atob('${btoa(PRIVADO)}'));
+      }, 300);</script>
       <div class="block_timeline"><div data-region="event-list-content">${PRIVADO}</div></div>
       <div class="block_calendar_month">${CALENDARIO}<button data-prohibido="evento">Nuevo evento</button></div></div>`,
   ),
@@ -90,18 +93,20 @@ const PAGINAS: Record<string, string> = {
     `<button data-prohibido="menu">Activar el menú de discusión</button>
     <article class="forum-post-container"><header>${FOTO}>
       <a href="/user/view.php?id=9">${PRIVADO}</a></header>
-      <div aria-label="Aviso de ${PRIVADO}"><div class="post-content-container">Para ${PRIVADO}</div></div></article>`,
+      <div aria-label="Aviso de ${PRIVADO}"><div class="post-content-container">Para ${PRIVADO}</div></div>
+      <a data-region="post-action" href="#" aria-label="Enlace permanente a esta publicación">Enlace permanente</a></article>`,
   ),
   '/grade/report/overview/index.php': conSesion(
     PERSONA.nombre,
-    `<div class="page-context-header">${FOTO}><h1>${PERSONA.nombre}</h1></div>
+    `<div class="page-context-header">${FOTO} class="userpicture"><h1>${PERSONA.nombre}</h1></div>
     <table id="overview-grade"><tbody><tr id="grade_${PERSONA.identificador}"><td class="c0"><a href="#">${PRIVADO}</a></td>
       <td class="c1">${NUMERO_PRIVADO}</td></tr></tbody></table>`,
   ),
   [`/grade/report/user/index.php?id=${CURSO}`]: conSesion(
     `Curso: ${PRIVADO}`,
     `<div class="user-heading"><h2>${PERSONA.nombre}</h2></div>
-    <table class="user-grade"><tr><th class="rowtitle" id="row_${PERSONA.identificador}">Parcial</th>
+    <table class="user-grade"><tr><th class="category"><div class="category-content"><a href="#">Colapsar</a>
+      <span>${PRIVADO}</span></div></th></tr><tr><th class="rowtitle" id="row_${PERSONA.identificador}">Parcial</th>
       ${['grade', 'percentage', 'weight', 'contributiontocoursetotal', 'feedback']
         .map(
           (columna) =>
@@ -171,6 +176,12 @@ describe('flujos de eCampus, con páginas locales que imitan el portal', { timeo
     for (const { paso, html } of recorrido.estados) {
       for (const dato of datos) expect(html.includes(dato), `${paso}: ${dato}`).toBe(false);
     }
+  });
+
+  it('espera los elementos recientes y conserva la etiqueta del enlace permanente', () => {
+    const buscar = (id: string) => recorrido.estados.find(({ paso }) => paso === id)!.html;
+    expect(buscar('T4-02')).toContain('title="Xxxxxxx"');
+    expect(buscar('T4-05')).toContain('aria-label="Enlace permanente a esta publicación"');
   });
 
   it('usa todas las zonas declaradas', () => {

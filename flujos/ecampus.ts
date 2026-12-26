@@ -36,7 +36,7 @@ export const anonimizacion = {
     },
     { selector: '[data-region="day-content"] .hidden > div', texto: true },
     { selector: '.page-context-header h1', texto: true },
-    { selector: '.page-context-header img', imagen: true, atributos: ['alt', 'title'] },
+    { selector: '.headerandnav h2', texto: true },
     { selector: 'title', texto: true },
     { selector: 'meta[name="keywords"]', atributos: ['content'] },
     {
@@ -73,11 +73,15 @@ export const anonimizacion = {
     { selector: '.discussion-list .author-info .text-truncate', texto: true },
     { selector: 'article header a[href*="/user/view.php"]', texto: true },
     { selector: 'article header img', imagen: true, atributos: ['alt', 'title'] },
-    { selector: 'article [aria-label]', atributos: ['aria-label'] },
+    {
+      selector: 'article [aria-label]:not([data-region="post-action"])',
+      atributos: ['aria-label'],
+    },
     { selector: 'article .post-content-container', texto: true },
     { selector: '#overview-grade tbody td.c0 a', texto: true },
     { selector: '#overview-grade tbody td.c1', texto: true },
     { selector: '.user-heading h2', texto: true },
+    { selector: 'table.user-grade th.category .category-content > span', texto: true },
     { selector: 'table.user-grade td.column-grade', texto: true },
     { selector: 'table.user-grade td.column-percentage', texto: true },
     { selector: 'table.user-grade td.column-weight', texto: true },
@@ -149,7 +153,10 @@ export const flujos = [
         id: 'T4-02',
         descripcion: 'Área personal, con la línea de tiempo y el calendario del mes',
         accion: { tipo: 'navegar', direccion: 'https://e.uaa.edu.py/my/' },
-        esperar: { selector: '#block-region-content .block_calendar_month td.day' },
+        esperar: {
+          selector:
+            'body:has(.block_recentlyaccesseditems a) #block-region-content .block_calendar_month td.day',
+        },
         controlesProhibidos: ['Nuevo evento'],
       },
       {

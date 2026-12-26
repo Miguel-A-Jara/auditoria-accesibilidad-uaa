@@ -146,3 +146,25 @@ export interface SesionDeclarada {
 export type SenalDeCaducidad = { direccion: string } | { visible: string; ausente: string };
 
 export type Campo = { nombre: string } | { selector: string };
+
+export interface AnonimizacionDeclarada {
+  portal: Portal;
+  zonas: ZonaPersonal[];
+  valores?: ValorDeclarado[];
+}
+
+export interface ZonaPersonal {
+  selector: string;
+  texto?: boolean;
+  atributos?: string[];
+  imagen?: boolean;
+}
+
+export type DatoDeSesion = 'nombre' | 'identificador' | 'claveDeSesion' | 'documento' | 'correo';
+
+export type ValorDeclarado = { dato: DatoDeSesion } & OrigenDelValor;
+
+export type OrigenDelValor =
+  | { selector: string; atributo?: string }
+  | { variable: string }
+  | { almacenamiento: string };

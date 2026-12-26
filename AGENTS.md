@@ -14,6 +14,7 @@ pnpm exec vp check --fix  # corrige formato y estilo
 pnpm probar               # pruebas de unidad
 pnpm buscar-secretos      # revisa todos los archivos con secretlint
 pnpm auditar --flujo T1   # visita el sitio real: ver «Portales»
+pnpm probar-sesion --portal ecampus   # inicia y cierra sesión en el portal real: ver «Portales»
 ```
 
 Ejecuta `pnpm comprobar` y `pnpm probar` antes de dar un cambio por terminado.
@@ -33,7 +34,8 @@ Ejecuta `pnpm comprobar` y `pnpm probar` antes de dar un cambio por terminado.
 - Nunca hagas ni programes acciones que modifiquen datos en los portales: no inscribir, no pagar, no enviar solicitudes. Un paso con `ultimoPermitido` es el último del flujo.
 - No ejecutes `pnpm auditar` contra los portales para depurar ni para probar un cambio. Usa una página local con un flujo temporal y bórralo al terminar. Contra el sitio real, solo cuando el autor lo pida.
 - Mantén la pausa entre pasos. No la reduzcas para los portales.
-- No pidas, escribas ni guardes credenciales. Las sesiones las inicia el autor.
+- Contra un portal con sesión, incluido `pnpm probar-sesion`, solo cuando el autor lo autorice, por portal y por vez.
+- No leas, escribas ni pidas el archivo `.env`: lo crea el autor. No pidas ni escribas credenciales. La herramienta inicia y cierra la sesión sola y no guarda ningún estado del navegador.
 
 ## Código
 
@@ -90,4 +92,4 @@ Nunca incluyas secretos en un commit: contraseñas, claves de API, tokens, cooki
 
 ## Qué más no se sube
 
-`resultados/`, `sesiones/` y la guía de tareas de la tesis. Tampoco datos personales, ni siquiera en pruebas o ejemplos.
+`resultados/` y la guía de tareas de la tesis. Tampoco datos personales, ni siquiera en pruebas o ejemplos.

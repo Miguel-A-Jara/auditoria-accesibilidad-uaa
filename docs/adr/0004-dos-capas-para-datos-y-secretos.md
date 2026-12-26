@@ -1,6 +1,6 @@
 # 0004. Dos capas para que los datos de los portales y los secretos no entren al repositorio
 
-- **Estado:** aceptada
+- **Estado:** aceptada. El [ADR 0028](0028-sesion-por-portal-sin-guardarla.md) elimina la carpeta `sesiones/`; las dos capas siguen para lo demás
 - **Fecha:** 2026-12-25
 - **Origen:** comentario de `.gitignore` sobre las sesiones y los resultados, y comentario del gancho `.vite-hooks/pre-commit`.
 

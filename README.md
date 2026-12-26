@@ -4,7 +4,7 @@ Herramienta de línea de comandos que audita la accesibilidad de los portales es
 
 Es el artefacto del Trabajo de Grado de Miguel Ángel Jara Acuña, Licenciatura en Ciencias Informáticas.
 
-**Estado actual:** recorre y audita los dos flujos públicos del sitio institucional, T1 y T2. Los flujos con inicio de sesión todavía no están declarados. Los indicadores, la propuesta de correcciones y el informe están declarados, pero sin implementar.
+**Estado actual:** recorre y audita los dos flujos públicos del sitio institucional, T1 y T2. Ya puede iniciar y cerrar sesión en eCampus, la UAApp web y el portal de pagos, pero sus flujos todavía no están declarados. Los indicadores, la propuesta de correcciones y el informe están declarados, pero sin implementar.
 
 La herramienta solo lee: no realiza acciones que modifiquen datos en los portales.
 
@@ -33,8 +33,10 @@ Ejecuta `instalar-navegador` y `auditar` siempre con `pnpm`. Con `vp run` o `nod
 ## Cómo ejecutar
 
 ```bash
-pnpm auditar --flujo T1
-pnpm auditar --flujo T2
+pnpm auditar --flujo T1                 # un flujo
+pnpm auditar --flujo T1 --flujo T2      # varios
+pnpm auditar --portal sitio-institucional
+pnpm auditar --todos
 ```
 
 | Flujo | Qué recorre                                                                                         |
@@ -42,12 +44,36 @@ pnpm auditar --flujo T2
 | `T1`  | Portada, listado de carreras, ficha de una carrera y ventana «Inscríbete ahora», sin enviarla       |
 | `T2`  | Servicios en línea, atención al estudiante, instructivos, formularios y solicitudes, medios de pago |
 
-| Opción    | Qué hace                                            | Valor por defecto |
-| --------- | --------------------------------------------------- | ----------------- |
-| `--flujo` | Código del flujo que se audita. Es obligatoria.     |                   |
-| `--pausa` | Pausa entre un paso y el siguiente, en milisegundos | 2000              |
+| Opción     | Qué hace                                                                                      | Valor por defecto |
+| ---------- | --------------------------------------------------------------------------------------------- | ----------------- |
+| `--flujo`  | Código de un flujo. Se puede repetir.                                                         |                   |
+| `--portal` | Todos los flujos de un portal: `sitio-institucional`, `ecampus`, `uaapp-web` o `portal-pagos` |                   |
+| `--todos`  | Todos los flujos declarados                                                                   |                   |
+| `--pausa`  | Pausa entre un paso y el siguiente, en milisegundos                                           | 2000              |
+
+Hay que elegir una sola de las tres primeras. El orden del recorrido es fijo y no depende de cómo se escriban: por portal y, en cada uno, primero lo que se ve sin sesión.
 
 En cada paso muestra la cantidad de violaciones, de componentes y de documentos. Si la cantidad de componentes difiere de la prevista, avisa y sigue. Al terminar, muestra la cantidad de violaciones por severidad y la carpeta de resultados.
+
+## Flujos con inicio de sesión
+
+La herramienta inicia sesión una vez por portal y la cierra al terminar, también si algo falla ([ADR 0028](docs/adr/0028-sesion-por-portal-sin-guardarla.md)). No guarda la sesión. Si el portal pide una verificación contra robots o un código adicional, se detiene y avisa.
+
+Los datos se leen de un archivo `.env` en la carpeta del repositorio, que git ignora:
+
+| Variable         | Qué es                                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------ |
+| `UAA_USUARIO`    | Usuario de los portales. Es el mismo en los tres.                                                |
+| `UAA_CONTRASENA` | Contraseña de los portales. Si tiene espacios, `#` o comillas, escríbela entre comillas simples. |
+| `UAA_CURSO_ID`   | Número de un curso de eCampus: el valor de `id` en la dirección de su página                     |
+
+Solo hacen falta las que usan los flujos elegidos; `T1` y `T2` no usan ninguna. Si falta alguna, la herramienta la pide antes de empezar, sin mostrar la contraseña. Si la terminal no es interactiva, termina con error ([ADR 0029](docs/adr/0029-configuracion-local-validada.md)).
+
+Para comprobar las credenciales y el inicio y el cierre de sesión de un portal, sin auditar ni guardar nada:
+
+```bash
+pnpm probar-sesion --portal ecampus
+```
 
 ## Dónde queda la salida
 
@@ -72,6 +98,7 @@ En `estado.json`:
 - `violaciones` tiene un registro por nodo afectado. Las de un componente llevan su identificador en `componente`; la auditoría de la página excluye las diapositivas y los afiches, pero no los controles del carrusel ([ADR 0022](docs/adr/0022-controles-del-carrusel-con-la-pagina.md)).
 - `componentes` lista las diapositivas y los afiches auditados aparte, con los textos alternativos de sus imágenes.
 - `accionesSinAuditar` lista las acciones que se ejecutaron antes de esa pantalla y que no se auditan, como marcar una opción ([ADR 0026](docs/adr/0026-acciones-sin-auditar.md)).
+- `requiereSesion` indica si la sesión estaba abierta en esa pantalla.
 - `documentos` lista los enlaces a archivos, con su texto y su dirección. La herramienta no los descarga.
 
 Si `finalizadaEn` es nulo en `ejecucion.json`, la ejecución no terminó.
@@ -96,6 +123,8 @@ Los flujos se declaran como datos en `flujos/`; agregar uno no requiere cambiar 
 - `componentes`, que se auditan aparte.
 - `accionesSinAuditar`, acciones previas que no producen una captura ([ADR 0026](docs/adr/0026-acciones-sin-auditar.md)).
 - `controlesProhibidos`, los controles que la herramienta se niega a accionar, por nombre exacto, patrón o selector. También se pueden declarar para todo el flujo ([ADR 0027](docs/adr/0027-prohibidos-sobre-el-elemento-real.md)).
+
+Cada archivo de `flujos/` corresponde a un portal. Además de `flujos`, puede exportar `sesion`: el formulario, la señal de sesión perdida y el control de cierre. En una dirección, `{curso}` se reemplaza por `UAA_CURSO_ID` al navegar.
 
 Un clic señala su control por rol y nombre exacto. Si el nombre varía, usa un patrón; si no hay nombre o se repite, un selector y una posición, con el motivo ([ADR 0025](docs/adr/0025-tres-formas-de-senalar-un-control.md)).
 

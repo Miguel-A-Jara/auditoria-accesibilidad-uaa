@@ -4,6 +4,10 @@ const TARJETAS_DE_CURSOS = '[data-region=courses-view] [data-region=course-conte
 const LINEA_DE_TIEMPO_CARGANDO =
   '.block_timeline .tab-pane.active [data-region="event-list-loading-placeholder"]:not(.hidden)';
 const ACTIVIDADES_DE_LA_LINEA = '.block_timeline [data-region="event-list-content"]';
+const RELLENO_DEL_INDICE = '#courseindex [data-region="loading-placeholder-content"]';
+const ENLACE_SIN_COMPLETAR = '#courseindex a[data-anchor="true"][href^="#"]';
+const INDICE_DEL_CURSO_CARGADO = `body:not(:has(${RELLENO_DEL_INDICE}))`;
+const INDICE_DEL_CURSO_COMPLETO = `body:not(:has(${RELLENO_DEL_INDICE}, ${ENLACE_SIN_COMPLETAR}))`;
 const CAMBIAN_EL_AVANCE = [
   { selector: '[data-action=toggle-manual-completion]' },
   { patron: String.raw`.*Presione para deshacer\.` },
@@ -81,7 +85,12 @@ export const anonimizacion = {
       atributos: ['title'],
     },
     { selector: '.discussion-list .author-info .text-truncate', texto: true },
-    { selector: 'article header a[href*="/user/view.php"]', texto: true },
+    { selector: '[data-initialuserid]', atributos: ['data-initialuserid'] },
+    {
+      selector: 'article header a[href*="/user/view.php"]',
+      texto: true,
+      atributos: ['href'],
+    },
     { selector: 'article header img', imagen: true, atributos: ['alt', 'title'] },
     {
       selector: 'article [aria-label]:not([data-region="post-action"])',
@@ -172,14 +181,16 @@ export const flujos = [
         id: 'T4-03',
         descripcion: 'Página del curso, con el enlace al programa de la materia',
         accion: { tipo: 'navegar', direccion: 'https://e.uaa.edu.py/course/view.php?id={curso}' },
-        esperar: { selector: '#section-0 li.activity a.aalink' },
+        esperar: { selector: `${INDICE_DEL_CURSO_CARGADO} #section-0 li.activity a.aalink` },
         controlesProhibidos: [...CAMBIAN_EL_AVANCE, 'Programa de la Materia Archivo'],
       },
       {
         id: 'T4-04',
         descripcion: 'Listado de avisos del curso',
         accion: { tipo: 'clic', rol: 'link', nombre: 'Avisos Foro' },
-        esperar: { selector: 'table.discussion-list tr.discussion .topic a' },
+        esperar: {
+          selector: `${INDICE_DEL_CURSO_COMPLETO} table.discussion-list tr.discussion .topic a`,
+        },
         controlesProhibidos: ['Marcar como favorita esta discusión'],
       },
       {
@@ -191,7 +202,9 @@ export const flujos = [
           posicion: 1,
           motivo: 'el nombre del enlace es el título del aviso, que cambia con cada curso',
         },
-        esperar: { selector: 'article.forum-post-container .post-content-container' },
+        esperar: {
+          selector: `${INDICE_DEL_CURSO_COMPLETO} article.forum-post-container .post-content-container`,
+        },
         controlesProhibidos: ['Activar el menú de discusión'],
       },
     ],
@@ -218,7 +231,7 @@ export const flujos = [
           tipo: 'navegar',
           direccion: 'https://e.uaa.edu.py/grade/report/user/index.php?id={curso}',
         },
-        esperar: { selector: 'table.user-grade .rowtitle' },
+        esperar: { selector: `${INDICE_DEL_CURSO_COMPLETO} table.user-grade .rowtitle` },
       },
       {
         id: 'T5-03',

@@ -33,8 +33,12 @@ const ESTILO = `<style>
 </style>`;
 
 const UAAPP = `${ESTILO}<ion-router-outlet>
-  <app-login><label>Usuario <input name="username"></label>
-    <label>Contraseña <input type="password"></label><button>Iniciar Sesión</button></app-login>
+  <app-login>
+    <ion-input name="username" placeholder="Usuario"><label for="ion-input-1"></label>
+      <input id="ion-input-1" name="username" placeholder="Usuario"></ion-input>
+    <ion-input name="password" type="password" placeholder="Contraseña"><label for="ion-input-0"></label>
+      <input id="ion-input-0" name="password" type="password" placeholder="Contraseña"></ion-input>
+    <button>Iniciar Sesión</button></app-login>
   </ion-router-outlet><script>
   const salida = document.querySelector('ion-router-outlet');
   const encabezado = '<app-header><ion-button><ion-icon name="log-out-sharp"></ion-icon></ion-button></app-header>';

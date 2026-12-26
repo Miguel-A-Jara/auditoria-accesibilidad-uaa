@@ -5,7 +5,7 @@ export const sesion = {
   inicio: {
     direccion: 'https://app.uaa.edu.py:8046/uaapp/login',
     usuario: { selector: 'app-login input[name=username]' },
-    contrasena: { nombre: 'Contraseña' },
+    contrasena: { selector: 'app-login input[name=password]' },
     enviar: { rol: 'button', nombre: 'Iniciar Sesión' },
     llegada: 'app-home app-noticias ion-card img',
   },

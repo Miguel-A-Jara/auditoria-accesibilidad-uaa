@@ -174,6 +174,15 @@ describe('auditar', { timeout: 30_000 }, () => {
     expect(portal.sesiones.size).toBe(0);
   });
 
+  it('exige el curso si hay sesión, aunque ningún flujo elegido lo use', async () => {
+    const [usuario, contrasena] = VARIABLES.split('\n');
+    await writeFile(join(copia, '.env'), `${usuario}\n${contrasena}\n`);
+    const { codigo, salida } = await ejecutar('auditar', '--flujo', 'P5');
+    expect(codigo).toBe(1);
+    expect(salida).toContain('faltan variables en el archivo .env: UAA_CURSO_ID');
+    expect(portal.pedidos).toEqual([]);
+  });
+
   it('no captura nada si no puede leer un dato declarado', async () => {
     await writeFile(join(copia, '.env'), VARIABLES);
     const { notas } = declararFlujos(portal.origen);

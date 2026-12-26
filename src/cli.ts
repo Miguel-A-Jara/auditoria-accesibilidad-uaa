@@ -152,7 +152,9 @@ function prepararOpciones(
 async function auditar(portales: PortalPorRecorrer[], pausaMilisegundos: number): Promise<void> {
   const necesarias: Variable[] = [
     ...(portales.some(requiereSesion) ? (['UAA_USUARIO', 'UAA_CONTRASENA'] as const) : []),
-    ...(portales.some(requiereCurso) ? (['UAA_CURSO_ID'] as const) : []),
+    ...(portales.some((grupo) => requiereCurso(grupo) || requiereSesion(grupo))
+      ? (['UAA_CURSO_ID'] as const)
+      : []),
   ];
   await conNavegador(necesarias, pausaMilisegundos, async (navegador, opciones) => {
     const conteo: Record<Severidad, number> = { critica: 0, grave: 0, moderada: 0, menor: 0 };
@@ -160,7 +162,9 @@ async function auditar(portales: PortalPorRecorrer[], pausaMilisegundos: number)
     await guardarEjecucion(ejecucion);
 
     for (const grupo of portales) {
-      const anonimizacion = prepararAnonimizacion(grupo.anonimizacion, opciones);
+      const anonimizacion = prepararAnonimizacion(grupo.anonimizacion, opciones, (mensaje) =>
+        console.warn(`  Aviso: ${mensaje}`),
+      );
       for await (const alcanzado of recorrerPortal(navegador, grupo, opciones)) {
         const { paso } = alcanzado;
         for (const accion of paso.accionesSinAuditar ?? []) {
@@ -176,6 +180,11 @@ async function auditar(portales: PortalPorRecorrer[], pausaMilisegundos: number)
       for (const selector of anonimizacion.zonasSinCoincidencias()) {
         console.warn(
           `Aviso: la zona «${selector}» del portal «${grupo.portal}» no coincidió en ningún paso`,
+        );
+      }
+      for (const selector of anonimizacion.zonasSinImagenes()) {
+        console.warn(
+          `Aviso: la zona «${selector}» del portal «${grupo.portal}» declara una imagen y no se encontró ninguna`,
         );
       }
     }
@@ -233,6 +242,7 @@ async function capturarYAuditar(
   const anonimizar = () => anonimizacion.anonimizar(pagina);
   const { direccion, restaurar } = await anonimizacion.limpiarDireccion(pagina);
   try {
+    const documentos = await detectarDocumentos(pagina, anonimizar);
     const capturadoEn = new Date().toISOString();
     const { archivos, auditoria } = await capturarEstado(
       pagina,
@@ -240,7 +250,6 @@ async function capturarYAuditar(
       () => auditarEstado(pagina, declarados),
       anonimizar,
     );
-    const documentos = await detectarDocumentos(pagina);
 
     const auditados: ComponenteAuditado[] = [];
     for (const declarado of declarados) {

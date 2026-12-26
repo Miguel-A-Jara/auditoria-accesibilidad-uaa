@@ -71,6 +71,7 @@ En `estado.json`:
 
 - `violaciones` tiene un registro por nodo afectado. Las de un componente llevan su identificador en `componente`; la auditoría de la página excluye las diapositivas y los afiches, pero no los controles del carrusel ([ADR 0022](docs/adr/0022-controles-del-carrusel-con-la-pagina.md)).
 - `componentes` lista las diapositivas y los afiches auditados aparte, con los textos alternativos de sus imágenes.
+- `accionesSinAuditar` lista las acciones que se ejecutaron antes de esa pantalla y que no se auditan, como marcar una opción ([ADR 0026](docs/adr/0026-acciones-sin-auditar.md)).
 - `documentos` lista los enlaces a archivos, con su texto y su dirección. La herramienta no los descarga.
 
 Si `finalizadaEn` es nulo en `ejecucion.json`, la ejecución no terminó.
@@ -90,7 +91,15 @@ pnpm buscar-secretos      # busca claves y tokens en todos los archivos
 
 La cadena de herramientas es [Vite+](https://viteplus.dev/guide/), instalada como dependencia del proyecto. No hace falta instalar `vp` de forma global.
 
-Los flujos se declaran como datos en `flujos/`; agregar uno no requiere cambiar `src/`. Cada paso debe declarar en `esperar.selector` un elemento del contenido real que tiene que estar visible antes de auditar; sin él, el flujo no se ejecuta ([ADR 0013](docs/adr/0013-condicion-de-renderizado-obligatoria.md)). Un paso también puede declarar `componentes`, que se auditan aparte, y `controlesProhibidos`, los nombres exactos de los controles que la herramienta se niega a accionar ([ADR 0019](docs/adr/0019-clic-por-nombre-y-controles-prohibidos.md)). Los módulos, los tipos y las decisiones de diseño están en [docs/definicion-herramienta.md](docs/definicion-herramienta.md).
+Los flujos se declaran como datos en `flujos/`; agregar uno no requiere cambiar `src/`. Cada paso debe declarar en `esperar.selector` un elemento del contenido real que tiene que estar visible antes de auditar; sin él, el flujo no se ejecuta ([ADR 0013](docs/adr/0013-condicion-de-renderizado-obligatoria.md)). Un paso también puede declarar:
+
+- `componentes`, que se auditan aparte.
+- `accionesSinAuditar`, acciones previas que no producen una captura ([ADR 0026](docs/adr/0026-acciones-sin-auditar.md)).
+- `controlesProhibidos`, los controles que la herramienta se niega a accionar, por nombre exacto, patrón o selector. También se pueden declarar para todo el flujo ([ADR 0027](docs/adr/0027-prohibidos-sobre-el-elemento-real.md)).
+
+Un clic señala su control por rol y nombre exacto. Si el nombre varía, usa un patrón; si no hay nombre o se repite, un selector y una posición, con el motivo ([ADR 0025](docs/adr/0025-tres-formas-de-senalar-un-control.md)).
+
+Los módulos, los tipos y las decisiones de diseño están en [docs/definicion-herramienta.md](docs/definicion-herramienta.md).
 
 ## Licencia
 

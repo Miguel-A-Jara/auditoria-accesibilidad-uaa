@@ -24,9 +24,12 @@ Un ADR aceptado no se reescribe. Si una decisión cambia, se escribe un ADR nuev
 | [0016](0016-carrusel-por-diapositiva.md) | Cada diapositiva de un carrusel se audita como un componente aparte | Aceptada; 0022 reemplaza la zona auditada |
 | [0017](0017-afiches-y-zonas-excluidas.md) | Los afiches se auditan aparte y la página excluye las zonas de sus componentes | Aceptada; 0022 reemplaza lo que se excluye de un carrusel |
 | [0018](0018-documentos-descargables.md) | Los documentos descargables se registran sin pedirlos | Aceptada |
-| [0019](0019-clic-por-nombre-y-controles-prohibidos.md) | El clic busca por rol y nombre exacto y respeta una lista de controles prohibidos | Aceptada |
+| [0019](0019-clic-por-nombre-y-controles-prohibidos.md) | El clic busca por rol y nombre exacto y respeta una lista de controles prohibidos | Aceptada; 0025 agrega formas de señalar un control y 0027 reemplaza la comprobación de los prohibidos |
 | [0020](0020-pagina-antes-imagen-despues.md) | La página se guarda justo antes de auditarla y la imagen, después | Aceptada |
 | [0021](0021-tema-de-color-claro.md) | Auditar con el tema de color claro | Aceptada |
 | [0022](0022-controles-del-carrusel-con-la-pagina.md) | Los controles del carrusel se auditan una sola vez, con la página | Aceptada |
 | [0023](0023-espera-adicional-del-sitio-institucional.md) | T1 y T2 esperan un tiempo fijo por el chat flotante y por la transición de la ventana | Aceptada |
 | [0024](0024-anonimizar-en-el-navegador.md) | La anonimización se hace en el navegador, antes de auditar y de capturar | Aceptada, sin implementar (T-08) |
+| [0025](0025-tres-formas-de-senalar-un-control.md) | Un control se señala por nombre exacto, por patrón anclado o por selector y posición | Aceptada |
+| [0026](0026-acciones-sin-auditar.md) | Las acciones que no producen un estado se declaran como acciones sin auditar | Aceptada |
+| [0027](0027-prohibidos-sobre-el-elemento-real.md) | Los controles prohibidos se comprueban sobre el elemento real, justo antes de cada clic | Aceptada |

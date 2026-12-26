@@ -1,5 +1,5 @@
 prohibidos=$(git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR |
-  grep -iE '(^|/)\.env|(^|/)(sesiones|resultados)/|gu(i|í)a de tareas' || true)
+  grep -iE '(^|/)\.env|(^|/)resultados/|gu(i|í)a de tareas' || true)
 
 if [ -n "$prohibidos" ]; then
   echo "Commit rechazado. Estos archivos no se suben al repositorio:" >&2

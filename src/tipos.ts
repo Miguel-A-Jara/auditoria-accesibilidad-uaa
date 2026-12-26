@@ -34,6 +34,7 @@ export interface EstadoCapturado {
   descripcion: string;
   direccion: string;
   requiereSesion: boolean;
+  accionesSinAuditar: Accion[];
   capturadoEn: string;
   archivos: {
     html: string;
@@ -86,6 +87,7 @@ export interface Flujo {
 export interface Paso {
   id: string;
   descripcion: string;
+  accionesSinAuditar?: Accion[];
   accion: Accion;
   esperar: { selector: string; milisegundos?: number };
   componentes?: ComponenteDeclarado[];

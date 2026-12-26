@@ -211,6 +211,15 @@ describe('validarFlujo con las tres formas de control', () => {
     };
     expect(() => validarFlujo(flujo)).toThrow('está prohibido');
   });
+
+  it('revisa también las acciones sin auditar', () => {
+    const paso: Paso = {
+      ...crearPaso('P1-01', { selector: 'h1' }),
+      accionesSinAuditar: [{ tipo: 'clic', rol: 'button', nombre: 'Confirmar' }],
+      controlesProhibidos: ['Confirmar'],
+    };
+    expect(() => validarFlujo(crearFlujo(paso))).toThrow('«Confirmar» está prohibido');
+  });
 });
 
 describe('recorrerFlujo', () => {
@@ -457,6 +466,79 @@ describe('controles en una página real', () => {
       ),
     ).rejects.toThrow('está prohibido');
     expect(await clics()).toEqual([]);
+  });
+
+  describe('acciones sin auditar', () => {
+    const FORMULARIO = `
+      <input type="radio" name="p" data-clic="opción 1">
+      <input type="radio" name="p" data-clic="opción 2">
+      <button data-clic="siguiente" onclick="resumen.hidden = false">Siguiente</button>
+      <p id="resumen" hidden>Resumen</p>`;
+    const paso: Paso = {
+      ...crearPaso('P1-02', { selector: '#resumen' }),
+      accionesSinAuditar: [
+        { tipo: 'esperar', selector: 'input' },
+        { tipo: 'clic', selector: 'input', posicion: 'ultimo', motivo },
+      ],
+      accion: { tipo: 'clic', rol: 'button', nombre: 'Siguiente' },
+    };
+
+    it('las ejecuta en orden, antes de la acción principal', async () => {
+      await mostrar(FORMULARIO);
+      await ejecutarPaso(pagina, paso);
+      expect(await clics()).toEqual(['opción 2', 'siguiente']);
+    });
+
+    it('hace la pausa después de cada una', async () => {
+      await mostrar(FORMULARIO);
+      const inicio = performance.now();
+      await ejecutarPaso(pagina, paso, 200);
+      expect(performance.now() - inicio).toBeGreaterThanOrEqual(395);
+    });
+
+    it('no producen un estado propio en el recorrido', async () => {
+      const inicial = `data:text/html,${encodeURIComponent(FORMULARIO)}`;
+      const flujo = crearFlujo(
+        {
+          ...crearPaso('P1-01', { selector: 'button' }),
+          accion: { tipo: 'navegar', direccion: inicial },
+        },
+        paso,
+      );
+      const entregados: string[] = [];
+      for await (const { id } of recorrerFlujo(pagina, flujo, 0)) entregados.push(id);
+      expect(entregados).toEqual(['P1-01', 'P1-02']);
+    });
+
+    it.each<[string, Partial<Flujo>, ControlProhibido[]]>([
+      ['del flujo', { controlesProhibidos: ['Siguiente ahora'] }, []],
+      ['del paso anterior', {}, ['Siguiente ahora']],
+    ])('no accionan un prohibido %s', async (_origen, delFlujo, delAnterior) => {
+      const contenido = '<button onclick="document.title = 1">Siguiente ahora</button>';
+      const flujo: Flujo = {
+        ...crearFlujo(
+          {
+            ...crearPaso('P1-01', { selector: 'button' }),
+            accion: {
+              tipo: 'navegar',
+              direccion: `data:text/html,${encodeURIComponent(contenido)}`,
+            },
+            controlesProhibidos: delAnterior,
+          },
+          {
+            ...crearPaso('P1-02', { selector: 'button' }),
+            accionesSinAuditar: [{ tipo: 'clic', selector: 'button', posicion: 1, motivo }],
+            accion: { tipo: 'esperar', selector: 'button' },
+          },
+        ),
+        ...delFlujo,
+      };
+      const recorrer = async () => {
+        for await (const _paso of recorrerFlujo(pagina, flujo, 0));
+      };
+      await expect(recorrer()).rejects.toThrow('está prohibido');
+      expect(await pagina.title()).toBe('');
+    });
   });
 });
 

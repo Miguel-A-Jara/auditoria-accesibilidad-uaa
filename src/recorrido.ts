@@ -42,15 +42,19 @@ export async function* recorrerFlujo(
   for (const indice of flujo.pasos.keys()) {
     const paso = reunirProhibidos(flujo, indice);
     if (indice > 0) await pausar(pausaMilisegundos);
-    await ejecutarPaso(pagina, paso);
+    await ejecutarPaso(pagina, paso, pausaMilisegundos);
     yield paso;
     if (paso.ultimoPermitido) return;
   }
 }
 
-export async function ejecutarPaso(pagina: Page, paso: Paso): Promise<void> {
+export async function ejecutarPaso(pagina: Page, paso: Paso, pausaMilisegundos = 0): Promise<void> {
   const selectorDeRenderizado = exigirSelectorDeRenderizado(paso);
 
+  for (const accion of paso.accionesSinAuditar ?? []) {
+    await realizarAccion(pagina, paso, accion);
+    await pausar(pausaMilisegundos);
+  }
   await realizarAccion(pagina, paso, paso.accion);
 
   await esperarVisible(pagina, selectorDeRenderizado);
@@ -236,7 +240,9 @@ function reunirProhibidos(
 }
 
 function controlesQueAcciona(paso: Paso): Control[] {
-  const clics = paso.accion.tipo === 'clic' ? [paso.accion] : [];
+  const clics = [...(paso.accionesSinAuditar ?? []), paso.accion].filter(
+    (accion) => accion.tipo === 'clic',
+  );
   const avances = (paso.componentes ?? []).flatMap((componente) =>
     componente.tipo === 'carrusel' ? [componente.avanzar] : [],
   );

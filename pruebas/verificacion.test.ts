@@ -76,3 +76,31 @@ it('no advierte por lo enmascarado, el código, los colores ni las medidas', asy
   );
   expect(await verificarEstado(carpeta, [])).toEqual([]);
 });
+
+it('advierte por números largos pegados a una etiqueta', async () => {
+  await guardar(
+    'pagina.html',
+    '<p>C.I.4123456</p>\n<p>Nro.0981123456</p>\n<p>Recibo #1234567</p>\n<p>CI4123456</p>',
+  );
+  const [aviso, ...otros] = await verificarEstado(carpeta, []);
+  expect(aviso).toMatchObject({ tipo: 'número largo', cantidad: 4 });
+  expect(otros).toEqual([]);
+});
+
+it('no advierte por decimales, colores ni códigos', async () => {
+  await guardar('pagina.html', '<p style="color: #123456">0.1234567 ab12cd345678</p>');
+  await guardar('axe-crudo.json', { data: '#999999', resumen: 'foreground color: #777777' });
+  expect(await verificarEstado(carpeta, [])).toEqual([]);
+});
+
+it('no confunde un identificador con una medida o un color, pero lo encuentra en url()', async () => {
+  const buscados = prepararBusqueda('identificador', '4821');
+  await guardar(
+    'pagina.html',
+    '<style>p { color: #4821ff; width: 4821px }</style><p style="z-index: 4821" width="4821">',
+  );
+  await guardar('axe-crudo.json', { data: '#4821ff', resumen: 'foreground color: #4821ff' });
+  expect(await verificarEstado(carpeta, buscados)).toEqual([]);
+  await guardar('pagina.html', '<p style="background: url(&quot;/f/4821&quot;)">');
+  await expect(verificarEstado(carpeta, buscados)).rejects.toThrow('identificador de usuario');
+});

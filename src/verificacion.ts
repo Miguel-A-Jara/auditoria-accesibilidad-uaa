@@ -6,11 +6,15 @@ import {
   NOMBRES_DE_DATOS,
   type ValorBuscado,
 } from './anonimizacion.ts';
+import { PATRONES_DE_CSS } from './captura.ts';
 
 const UBICACIONES_POR_AVISO = 3;
 const ARCHIVO_DE_TEXTO = /\.(html|json)$/;
 const FECHA_PROPIA = /\d{4}-\d\d-\d\dT\d\d[:-]\d\d[:-]\d\d[.-]\d{3}Z/g;
 const CODIGO = /<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi;
+const HOJA_DE_ESTILO = /<style\b[^>]*>[\s\S]*?<\/style>/gi;
+const ATRIBUTO = /(?<=\s)([\w-]+)="([^"]*)"/g;
+const COLOR_INFORMADO = /(?<=\bcolor: )#[\da-f]{3,8}\b|^#[\da-f]{3,8}$/gi;
 const DATOS_INCRUSTADOS = /data:[\w/+.-]+;base64,[\w+/=]+/g;
 
 const PATRONES_GENERALES = [
@@ -23,7 +27,8 @@ const PATRONES_GENERALES = [
   {
     tipo: 'número largo',
     incluyeCodigo: false,
-    expresion: /(?<![\p{L}\p{N}.#])(?:\d{6,}|\+\d[\d\s().-]{6,}\d)(?![\p{L}\p{N}])/gu,
+    expresion:
+      /(?<!\p{N}[\p{L}\p{N}]{0,20}|\p{N}[.,])(?:\d{6,}|\+\d[\d\s().-]{6,}\d)(?![\p{L}\p{N}])/gu,
   },
   {
     tipo: 'monto',
@@ -53,13 +58,14 @@ export async function verificarEstado(
   const advertencias: Advertencia[] = [];
   for (const archivo of await listarArchivos(carpeta)) {
     const fragmentos = separar(archivo, await readFile(join(carpeta, archivo), 'utf8'));
-    for (const { dato, expresion, detiene } of buscados) {
-      const ubicaciones = buscar(fragmentos, expresion);
+    const sinMedidas = fragmentos.map(quitarMedidas);
+    for (const { dato, expresion, esNumero, detiene } of buscados) {
+      const ubicaciones = buscar(esNumero ? sinMedidas : fragmentos, expresion);
       if (ubicaciones.length === 0) continue;
       if (detiene) encontrados.add(`${NOMBRES_DE_DATOS[dato]} en ${archivo}`);
       else agregarAdvertencia(advertencias, nombrar(dato), archivo, ubicaciones);
     }
-    const sinCodigo = fragmentos.map(quitarCodigo);
+    const sinCodigo = sinMedidas.map(quitarCodigo);
     for (const { tipo, incluyeCodigo, expresion } of PATRONES_GENERALES) {
       const ubicaciones = buscar(incluyeCodigo ? fragmentos : sinCodigo, expresion);
       if (ubicaciones.length > 0) agregarAdvertencia(advertencias, tipo, archivo, ubicaciones);
@@ -136,8 +142,33 @@ function reunirTextos(valor: unknown, ruta: string): Fragmento[] {
   );
 }
 
+function borrar(texto: string): string {
+  return texto.replace(/[^\n]/g, ' ');
+}
+
+function borrarMedidas(css: string): string {
+  return css.replaceAll('&quot;', '      ').replace(PATRONES_DE_CSS.medidas, (medida) =>
+    medida
+      .split(PATRONES_DE_CSS.direccion)
+      .map((parte, indice) => (indice % 2 === 1 ? parte : borrar(parte)))
+      .join(''),
+  );
+}
+
+function quitarMedidas({ texto, ubicar }: Fragmento): Fragmento {
+  return {
+    texto: texto
+      .replace(HOJA_DE_ESTILO, borrarMedidas)
+      .replace(ATRIBUTO, (atributo: string, nombre: string, valor: string) => {
+        if (nombre === 'style') return `style="${borrarMedidas(valor)}"`;
+        return PATRONES_DE_CSS.atributos.test(nombre) ? borrar(atributo) : atributo;
+      })
+      .replace(COLOR_INFORMADO, borrar),
+    ubicar,
+  };
+}
+
 function quitarCodigo({ texto, ubicar }: Fragmento): Fragmento {
-  const borrar = (codigo: string) => codigo.replace(/[^\n]/g, ' ');
   return {
     texto: texto.replace(CODIGO, borrar).replace(DATOS_INCRUSTADOS, borrar),
     ubicar,

@@ -3,10 +3,10 @@ import { defineConfig } from 'vite-plus';
 export default defineConfig({
   fmt: {
     singleQuote: true,
-    ignorePatterns: ['docs/**', 'resultados/**', 'sesiones/**'],
+    ignorePatterns: ['docs/**', 'resultados/**'],
   },
   lint: {
-    ignorePatterns: ['resultados/**', 'sesiones/**'],
+    ignorePatterns: ['resultados/**'],
     jsPlugins: ['./lint/prohibir-comentarios.ts'],
     options: {
       typeAware: true,

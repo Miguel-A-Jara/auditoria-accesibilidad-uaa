@@ -14,6 +14,7 @@ pnpm exec vp check --fix  # corrige formato y estilo
 pnpm probar               # pruebas de unidad
 pnpm buscar-secretos      # revisa todos los archivos con secretlint
 pnpm auditar --flujo T1   # visita el sitio real: ver «Portales»
+pnpm probar-sesion --portal ecampus   # inicia y cierra sesión en el portal real: ver «Portales»
 ```
 
 Ejecuta `pnpm comprobar` y `pnpm probar` antes de dar un cambio por terminado.
@@ -33,7 +34,8 @@ Ejecuta `pnpm comprobar` y `pnpm probar` antes de dar un cambio por terminado.
 - Nunca hagas ni programes acciones que modifiquen datos en los portales: no inscribir, no pagar, no enviar solicitudes. Un paso con `ultimoPermitido` es el último del flujo.
 - No ejecutes `pnpm auditar` contra los portales para depurar ni para probar un cambio. Usa una página local con un flujo temporal y bórralo al terminar. Contra el sitio real, solo cuando el autor lo pida.
 - Mantén la pausa entre pasos. No la reduzcas para los portales.
-- No pidas, escribas ni guardes credenciales. Las sesiones las inicia el autor.
+- Contra un portal con sesión, incluido `pnpm probar-sesion`, solo cuando el autor lo autorice, por portal y por vez.
+- No leas, escribas ni pidas el archivo `.env`: lo crea el autor. No pidas ni escribas credenciales. La herramienta inicia y cierra la sesión sola y no guarda ningún estado del navegador.
 
 ## Código
 
@@ -82,12 +84,12 @@ Refs: T-05
 
 Nunca incluyas secretos en un commit: contraseñas, claves de API, tokens, cookies ni sesiones de los portales. La regla vale también para pruebas, ejemplos, documentación y mensajes de commit. El repositorio es público: todo lo que se sube queda a la vista de cualquiera desde ese momento.
 
-- Las claves se leen de variables de entorno. Sus valores van en un archivo `.env`, que git ignora. En la documentación, escribe solo el nombre de la variable.
+- Las claves se leen de variables de entorno. Sus valores van en un archivo `.env`, que git ignora. `.env.example` sí se sube: lleva los nombres de las variables, nunca un valor. En la documentación, escribe solo el nombre de la variable.
 - Antes de cada commit, revisa `git diff --cached`. Agrega los archivos por su nombre y no uses `git add -f` para saltar el `.gitignore`.
-- El gancho `.vite-hooks/pre-commit` rechaza el commit si secretlint detecta un secreto o si incluye archivos que no se suben. No lo saltes con `--no-verify` ni con `VP_GIT_HOOKS=0`, y no silencies un aviso sin que el autor lo apruebe.
+- El gancho `.vite-hooks/pre-commit` rechaza el commit si secretlint detecta un secreto, si incluye archivos que no se suben o si una variable de `.env.example` tiene un valor. No lo saltes con `--no-verify` ni con `VP_GIT_HOOKS=0`, y no silencies un aviso sin que el autor lo apruebe.
 - El gancho reconoce formatos conocidos (claves de API, tokens, claves privadas). No detecta una contraseña común escrita en el código: la revisión sigue siendo necesaria.
 - Si encuentras un secreto, detente y avisa al autor sin reproducir su valor. Si ya se subió, no basta con borrarlo en otro commit: hay que revocarlo.
 
 ## Qué más no se sube
 
-`resultados/`, `sesiones/` y la guía de tareas de la tesis. Tampoco datos personales, ni siquiera en pruebas o ejemplos.
+`resultados/` y la guía de tareas de la tesis. Tampoco datos personales, ni siquiera en pruebas o ejemplos.

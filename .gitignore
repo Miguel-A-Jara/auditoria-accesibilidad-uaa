@@ -2,8 +2,8 @@ node_modules/
 dist/
 
 .env*
+!/.env.example
 
-sesiones/
 resultados/
 
 Tesis - Guia de tareas para IA.md

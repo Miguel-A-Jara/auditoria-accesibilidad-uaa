@@ -1,10 +1,33 @@
 prohibidos=$(git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR |
-  grep -iE '(^|/)\.env|(^|/)(sesiones|resultados)/|gu(i|í)a de tareas' || true)
+  grep -vxF '.env.example' |
+  grep -iE '(^|/)\.env|(^|/)resultados/|gu(i|í)a de tareas' || true)
 
 if [ -n "$prohibidos" ]; then
   echo "Commit rechazado. Estos archivos no se suben al repositorio:" >&2
   echo "$prohibidos" >&2
   exit 1
+fi
+
+if git diff --cached --name-only --diff-filter=ACMR | grep -qxF '.env.example'; then
+  ejemplo=$(git show ':.env.example')
+  con_valor=$(printf '%s\n' "$ejemplo" | tr '\r' '\n' | LC_ALL=C awk '
+    /^[[:space:]]*(#|$)/ || !/=/ { next }
+    {
+      nombre = $0
+      sub(/[[:space:]]*=.*/, "", nombre)
+      sub(/^[[:space:]]*(export[[:space:]]+)?/, "", nombre)
+      valor = $0
+      sub(/^[^=]*=[[:space:]]*/, "", valor)
+      sub(/[[:space:]]+$/, "", valor)
+      if (valor != "" && valor != "\"\"" && valor != "\047\047") print nombre
+    }')
+
+  if [ -n "$con_valor" ]; then
+    echo "Commit rechazado. .env.example se sube al repositorio, que es público, y estas variables tienen un valor:" >&2
+    echo "$con_valor" >&2
+    echo "Déjalas vacías o con comillas vacías, sin nada más en la línea. Los valores van en .env." >&2
+    exit 1
+  fi
 fi
 
 vp staged

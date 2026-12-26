@@ -40,10 +40,16 @@ auditoria-accesibilidad-uaa/
 ├── docs/
 │   └── definicion-herramienta.md      este archivo
 ├── flujos/
-│   └── sitio-institucional.ts         flujos declarados como datos (T-05 y T-08 agregan archivos)
+│   ├── sitio-institucional.ts         flujos declarados como datos (T-05 y T-08 agregan archivos)
+│   ├── ecampus.ts                     sesión del portal (T-08)
+│   ├── uaapp-web.ts                   sesión del portal (T-08)
+│   └── portal-pagos.ts                sesión del portal (T-08)
 ├── src/
 │   ├── cli.ts                         punto de entrada de la línea de comandos
 │   ├── tipos.ts                       tipos compartidos (sección 5)
+│   ├── configuracion.ts
+│   ├── portales.ts
+│   ├── sesion.ts
 │   ├── recorrido.ts
 │   ├── captura.ts
 │   ├── auditoria.ts
@@ -53,7 +59,7 @@ auditoria-accesibilidad-uaa/
 │   └── informe.ts
 ├── pruebas/                           pruebas de unidad e integración (T-14)
 ├── resultados/                        salida de cada ejecución; fuera del control de versiones
-├── sesiones/                          estado de sesión de Playwright (T-08); fuera del control de versiones
+├── .env.example                       nombres de las variables locales, sin valores (T-08)
 ├── .gitignore
 ├── LICENSE
 ├── README.md
@@ -64,15 +70,24 @@ auditoria-accesibilidad-uaa/
 
 Un módulo por responsabilidad. Si un módulo crece, se convierte en carpeta con el mismo nombre; el nombre no cambia.
 
+> **Nota del 26/12/2026 (T-08).** Se elimina la carpeta `sesiones/`: la herramienta no guarda ningún estado del navegador. Se agregan los módulos `configuracion`, `portales` y `sesion`. Motivo en los ADR 0028 y 0029.
+
 ## 4. Módulos y funciones principales
 
 Estos nombres son definitivos. El libro los copia tal cual.
 
 | Módulo | Función | Qué hace | Se implementa en |
 |---|---|---|---|
+| `configuracion` | `leerConfiguracion` | Reúne las variables que necesita la ejecución, pide las que faltan si la terminal es interactiva y las valida | T-08 |
+| `configuracion` | `ocultarValores` | Reemplaza en un mensaje los valores de la configuración por el nombre de su variable | T-08 |
+| `portales` | `agruparPorPortal` | Agrupa los flujos elegidos por portal, fija su orden y los comprueba junto con la sesión del portal | T-08 |
+| `portales` | `recorrerPortal` | Recorre los flujos de un portal en un contexto de navegador nuevo, con un solo inicio de sesión, y cierra la sesión al terminar o si algo falla | T-08 |
+| `portales` | `probarSesion` | Inicia y cierra la sesión de un portal, sin auditar | T-08 |
+| `sesion` | `validarSesion` | Comprueba la declaración de la sesión de un portal antes de abrir el navegador | T-08 |
+| `sesion` | `prepararSesion` | Entrega las operaciones de la sesión de un portal: iniciarla una vez, comprobar que sigue vigente y cerrarla | T-08 |
 | `recorrido` | `validarFlujo` | Comprueba un flujo antes de abrir el navegador: condición de renderizado en cada paso, prefijos de componentes sin repetir, controles bien declarados y ningún control prohibido entre los que acciona | T-02, T-05, T-08 |
 | `recorrido` | `recorrerFlujo` | Ejecuta en orden los pasos de un flujo y entrega cada estado alcanzado | T-02 (mínimo), T-05, T-08 |
-| `recorrido` | `ejecutarPaso` | Realiza las acciones sin auditar de un paso y su acción principal (navegar, hacer clic, esperar), comprueba antes de cada clic que el control no esté prohibido y confirma que el estado está renderizado | T-02 (solo navegar), T-05, T-08 |
+| `recorrido` | `ejecutarPaso` | Realiza las acciones sin auditar de un paso y su acción principal (navegar, hacer clic, esperar, iniciar sesión), comprueba antes de cada clic que el control no esté prohibido y confirma que el estado está renderizado | T-02 (solo navegar), T-05, T-08 |
 | `recorrido` | `recorrerCarrusel` | Avanza un carrusel con su control hasta procesar todas sus diapositivas y repite la que cambió mientras se procesaba | T-05 |
 | `captura` | `capturarEstado` | Guarda el HTML renderizado justo antes de auditar y la captura de pantalla después | T-02 (mínimo), T-05 |
 | `captura` | `capturarComponente` | Guarda el fragmento de HTML, la imagen y el texto alternativo de un componente | T-05 |
@@ -101,9 +116,11 @@ Estos nombres son definitivos. El libro los copia tal cual.
 
 > **Nota del 25/12/2026 (T-08).** Se precisan las descripciones de `validarFlujo` y `ejecutarPaso`. Ningún nombre cambia. Motivo en los ADR 0025 a 0027.
 
+> **Nota del 26/12/2026 (T-08).** Se agregan las funciones de `configuracion`, `portales` y `sesion`, y el comando `probar-sesion`. `ejecutarPaso` también inicia sesión. Ningún nombre anterior cambia. Motivo en los ADR 0028 y 0029.
+
 En T-02, los módulos `indicadores`, `correccion` e `informe` existen como archivos con las funciones declaradas y sin implementar (lanzan un error «no implementado: T-NN»). No adelantes su lógica.
 
-Comandos de la línea de comandos: `auditar` (T-02), `corregir` (T-13), `informe` (T-14).
+Comandos de la línea de comandos: `auditar` (T-02), `probar-sesion` (T-08), `corregir` (T-13), `informe` (T-14).
 
 ## 5. Esquema de los datos guardados
 
@@ -120,7 +137,7 @@ export interface Ejecucion {
   id: string;                    // fecha y hora de inicio, apta para nombre de carpeta
   iniciadaEn: string;            // ISO 8601
   finalizadaEn: string | null;
-  flujos: string[];              // codigos recorridos: 'T1', 'T2', ...
+  flujos: string[];              // codigos, en el orden en que se recorren: 'T1', 'T2', ...
   etiquetasAxe: string[];        // reglas activadas
   versiones: {
     herramienta: string;
@@ -145,8 +162,8 @@ export interface EstadoCapturado {
   paso: string;                  // 'T1-01'
   descripcion: string;           // descripcion estable del estado
   direccion: string;             // sin parametros que identifiquen al alumno
-  requiereSesion: boolean;
-  accionesSinAuditar: Accion[];  // ejecutadas antes de esta pantalla (seccion 6); vacio si no hubo
+  requiereSesion: boolean;       // si la sesion estaba abierta en esta pantalla
+  accionesSinAuditar: AccionSinAuditar[];  // ejecutadas antes de esta pantalla (seccion 6); vacio si no hubo
   capturadoEn: string;           // ISO 8601
   archivos: {
     html: string;                // HTML renderizado
@@ -198,6 +215,8 @@ Reglas del esquema:
 
 > **Nota del 25/12/2026 (T-08).** Cambio incompatible del esquema: `EstadoCapturado` agrega `accionesSinAuditar`, obligatorio. Las ejecuciones guardadas antes no lo tienen. Sus direcciones se guardan sin parámetros. Motivo en el ADR 0026.
 
+> **Nota del 26/12/2026 (T-08).** Los campos no cambian; se precisan dos. `Ejecucion.flujos` guarda el orden del recorrido, que es fijo. `EstadoCapturado.requiereSesion` deja de copiar el valor del flujo e indica si la sesión estaba abierta: en T11-01 es falso aunque el flujo la requiera. Motivo en el ADR 0028.
+
 ## 6. Declaración de flujos
 
 Los flujos son datos. Agregar un flujo no debe requerir tocar `src/`.
@@ -216,7 +235,7 @@ export interface Flujo {
 export interface Paso {
   id: string;                    // 'T1-01'
   descripcion: string;
-  accionesSinAuditar?: Accion[];         // antes de la accion principal; no producen captura
+  accionesSinAuditar?: AccionSinAuditar[];   // antes de la accion principal; no producen captura
   accion: Accion;
   esperar: { selector: string; milisegundos?: number };    // condicion de «ya renderizo»; el selector es obligatorio
   componentes?: ComponenteDeclarado[];   // se auditan aparte de la pagina
@@ -224,10 +243,12 @@ export interface Paso {
   ultimoPermitido?: boolean;     // T1, T8, T10 y T11: no hay pasos despues de este
 }
 
-export type Accion =
-  | { tipo: 'navegar'; direccion: string }
+export type AccionSinAuditar =
+  | { tipo: 'navegar'; direccion: string }   // admite el marcador '{curso}'
   | ({ tipo: 'clic' } & Control)
   | { tipo: 'esperar'; selector: string };
+
+export type Accion = AccionSinAuditar | { tipo: 'iniciarSesion' };   // usa la sesion declarada del portal
 
 export type Rol = 'button' | 'link' | 'radio';
 
@@ -258,13 +279,44 @@ export interface AficheDeclarado {
   zona: string;                  // selector que coincide con cada afiche
   cantidadPrevista?: number;
 }
+
+export interface SesionDeclarada {
+  portal: Portal;
+  inicio: {
+    direccion: string;           // pantalla del formulario
+    usuario: Campo;
+    contrasena: Campo;
+    enviar: Control;
+    llegada: string;             // selector que prueba que se entro
+  };
+  caducada: SenalDeCaducidad;
+  cierre: {
+    control: Control;
+    texto?: string;              // texto que debe mostrar, si se señala por selector
+    direccion?: string;          // pantalla con el control; se abre siempre antes de cerrar
+    llegada: string;             // selector que prueba que se salio
+  };
+  controlesProhibidos?: ControlProhibido[];   // valen para todos los flujos del portal
+}
+
+export type SenalDeCaducidad =
+  | { direccion: string }        // incluye los parametros que la distinguen
+  | { visible: string; ausente: string };     // selectores; se cumplen los dos
+
+export type Campo =
+  | { nombre: string }           // etiqueta o texto de ejemplo exacto
+  | { selector: string };
 ```
+
+Cada archivo de `flujos/` corresponde a un portal y puede exportar `flujos`, `sesion` o los dos.
 
 > **Nota del 25/12/2026.** `esperar` y `esperar.selector` pasan a ser obligatorios: todo paso declara el elemento de contenido que prueba su renderizado. `milisegundos` sigue siendo opcional y se suma al selector, no lo reemplaza. Cambio pedido por el autor. Motivo en los ADR 0013 y 0015.
 
 > **Nota del 25/12/2026 (T-05).** La acción `clic` busca su objetivo por rol y nombre exacto, en lugar de un selector. `Paso` agrega `componentes` y `controlesProhibidos`. T1 también tiene un último paso permitido, T1-04. Motivo en los ADR 0016, 0017 y 0019.
 
 > **Nota del 25/12/2026 (T-08).** `Control` pasa a tener tres formas y agrega el rol `radio`. `Paso` agrega `accionesSinAuditar`, y su acción pasa a llamarse `Accion`, sin cambios. `controlesProhibidos` admite patrones y selectores, y también se declara en `Flujo`. Los flujos T1 y T2 no cambian. Motivo en los ADR 0025, 0026 y 0027.
+
+> **Nota del 26/12/2026 (T-08).** `Accion` agrega `iniciarSesion`, que solo vale como acción principal; las demás pasan a llamarse también `AccionSinAuditar`. Se agregan `SesionDeclarada`, `SenalDeCaducidad` y `Campo`, y el marcador `{curso}` en las direcciones. Los flujos T1 y T2 no cambian. Motivo en los ADR 0028 y 0029.
 
 Para T-02, `flujos/sitio-institucional.ts` declara solo esto:
 
@@ -315,7 +367,8 @@ Qué hace, en orden:
 - Ninguna acción que modifique estado en los portales. En T-02 la única acción es navegar a una página pública.
 - Ritmo de peticiones bajo: una pausa configurable entre pasos, con un valor por defecto de dos segundos. Es el sitio de la universidad del autor.
 - Sin credenciales, claves ni datos personales en el código ni en el repositorio.
-- `.gitignore` incluye desde el inicio: `node_modules/`, `dist/`, `.env*`, `sesiones/` y `resultados/`. Los resultados anonimizados se publican recién en T-24, de forma deliberada.
+- `.gitignore` incluye desde el inicio: `node_modules/`, `dist/`, `.env*` (salvo `.env.example`, que no tiene valores) y `resultados/`. Los resultados anonimizados se publican recién en T-24, de forma deliberada.
+- Las credenciales se leen del archivo local `.env` o se piden al empezar. No se guarda ningún estado del navegador en disco (nota del 26/12/2026, ADR 0028 y 0029).
 - La «Guía de tareas para IA» no se sube al repositorio. Si está en la carpeta de trabajo, se agrega al `.gitignore`.
 - El `README.md` va en español e incluye: qué es, requisitos, instalación, cómo ejecutar el comando y dónde queda la salida.
 

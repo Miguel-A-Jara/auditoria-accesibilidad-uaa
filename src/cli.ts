@@ -1,11 +1,11 @@
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { release, type } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { parseArgs } from 'node:util';
+import { parseArgs, stripVTControlCharacters } from 'node:util';
 import type { AxeResults } from 'axe-core';
-import { chromium, type Locator, type Page } from 'playwright';
+import { type Browser, chromium, type Locator, type Page } from 'playwright';
 import {
   carpetaEjecucion,
   carpetaEstado,
@@ -14,15 +14,35 @@ import {
 } from './almacenamiento.ts';
 import { auditarComponente, auditarEstado, ETIQUETAS_AXE } from './auditoria.ts';
 import { capturarComponente, capturarEstado, detectarDocumentos } from './captura.ts';
-import { describirControl, recorrerCarrusel, recorrerFlujo, validarFlujo } from './recorrido.ts';
+import {
+  type Configuracion,
+  leerConfiguracion,
+  ocultarValores,
+  type Variable,
+} from './configuracion.ts';
+import {
+  agruparPorPortal,
+  type OpcionesDelPortal,
+  PORTALES,
+  type PasoAlcanzado,
+  type PortalPorRecorrer,
+  prepararPrueba,
+  probarSesion,
+  recorrerPortal,
+  requiereCurso,
+  requiereSesion,
+} from './portales.ts';
+import { describirControl, recorrerCarrusel } from './recorrido.ts';
 import type {
-  Accion,
+  AccionSinAuditar,
   ComponenteCapturado,
   ComponenteDeclarado,
   Ejecucion,
   EstadoCapturado,
   Flujo,
   Paso,
+  Portal,
+  SesionDeclarada,
   Severidad,
   TemaColor,
   Violacion,
@@ -33,22 +53,47 @@ const VENTANA = { width: 1366, height: 768 };
 const TEMA_COLOR: TemaColor = 'claro';
 const TEMAS_DEL_NAVEGADOR = { claro: 'light', oscuro: 'dark' } as const;
 const PAUSA_PREDETERMINADA = 2000;
-const USO = 'Uso: pnpm auditar --flujo <código> [--pausa <milisegundos>]';
+const USO = `Uso:
+  pnpm auditar --flujo <código> [--flujo <código> ...] [--pausa <milisegundos>]
+  pnpm auditar --portal <portal> [--pausa <milisegundos>]
+  pnpm auditar --todos [--pausa <milisegundos>]
+  pnpm probar-sesion --portal <portal> [--pausa <milisegundos>]
+Portales: ${PORTALES.join(', ')}`;
+
+interface Catalogo {
+  flujos: Flujo[];
+  sesiones: SesionDeclarada[];
+}
 
 async function principal(): Promise<void> {
   const { positionals, values } = parseArgs({
     allowPositionals: true,
     options: {
-      flujo: { type: 'string' },
+      flujo: { type: 'string', multiple: true, default: [] },
+      portal: { type: 'string' },
+      todos: { type: 'boolean', default: false },
       pausa: { type: 'string', default: String(PAUSA_PREDETERMINADA) },
     },
   });
+  const pausa = Number(values.pausa);
+  if (positionals.length !== 1 || !Number.isInteger(pausa) || pausa < 0) throw new Error(USO);
+  const portal = values.portal === undefined ? undefined : exigirPortal(values.portal);
+  const formas = [values.flujo.length > 0, portal !== undefined, values.todos].filter(Boolean);
 
   switch (positionals[0]) {
     case 'auditar': {
-      const pausa = Number(values.pausa);
-      if (!values.flujo || !Number.isInteger(pausa) || pausa < 0) throw new Error(USO);
-      return auditar(values.flujo, pausa);
+      if (formas.length !== 1) throw new Error(USO);
+      const { flujos, sesiones } = await leerCatalogo();
+      const elegidos = elegirFlujos(flujos, values.flujo, portal);
+      return auditar(agruparPorPortal(elegidos, sesiones), pausa);
+    }
+    case 'probar-sesion': {
+      if (formas.length !== 1 || !portal) throw new Error(USO);
+      const { sesiones } = await leerCatalogo();
+      const grupo = prepararPrueba(portal, sesiones);
+      return conNavegador(['UAA_USUARIO', 'UAA_CONTRASENA'], pausa, (navegador, opciones) =>
+        probarSesion(navegador, grupo, opciones),
+      );
     }
     case 'corregir':
       throw new Error('no implementado: T-13');
@@ -59,55 +104,70 @@ async function principal(): Promise<void> {
   }
 }
 
-async function auditar(codigo: string, pausaMilisegundos: number): Promise<void> {
-  const flujo = await buscarFlujo(codigo);
-  console.log(`Flujo ${flujo.codigo}: ${flujo.nombre}${flujo.provisional ? ' (provisional)' : ''}`);
-
-  const inicio = new Date().toISOString();
-  const conteo: Record<Severidad, number> = { critica: 0, grave: 0, moderada: 0, menor: 0 };
-
-  const navegador = await chromium.launch({ channel: 'chromium' });
+async function conNavegador(
+  necesarias: Variable[],
+  pausaMilisegundos: number,
+  usar: (navegador: Browser, opciones: OpcionesDelPortal) => Promise<void>,
+): Promise<void> {
+  const configuracion = await leerConfiguracion(necesarias, join(RAIZ, '.env'), {
+    entrada: process.stdin,
+    salida: process.stdout,
+    esInteractiva: process.stdin.isTTY && process.stdout.isTTY,
+  });
   try {
-    const contexto = await navegador.newContext({
+    const navegador = await chromium.launch({ channel: 'chromium' });
+    try {
+      await usar(navegador, prepararOpciones(configuracion, pausaMilisegundos));
+    } finally {
+      await navegador.close();
+    }
+  } catch (error) {
+    const mensaje = describirError(error);
+    const visible = configuracion.UAA_USUARIO ? quitarFragmentosDePagina(mensaje) : mensaje;
+    throw new Error(ocultarValores(visible, configuracion));
+  }
+}
+
+function prepararOpciones(
+  { UAA_USUARIO: usuario, UAA_CONTRASENA: contrasena, UAA_CURSO_ID: curso }: Configuracion,
+  pausaMilisegundos: number,
+): OpcionesDelPortal {
+  return {
+    contexto: {
       viewport: VENTANA,
       locale: 'es-PY',
       colorScheme: TEMAS_DEL_NAVEGADOR[TEMA_COLOR],
-    });
-    const pagina = await contexto.newPage();
+    },
+    pausaMilisegundos,
+    ...(usuario && contrasena && { credenciales: { usuario, contrasena } }),
+    ...(curso && { curso }),
+    informar: (mensaje) => console.log(mensaje),
+  };
+}
 
-    const ejecucion: Ejecucion = {
-      id: inicio.replace(/[:.]/g, '-'),
-      iniciadaEn: inicio,
-      finalizadaEn: null,
-      flujos: [flujo.codigo],
-      etiquetasAxe: ETIQUETAS_AXE,
-      versiones: {
-        herramienta: await leerVersion(join(RAIZ, 'package.json')),
-        node: process.versions.node,
-        playwright: await leerVersion('playwright/package.json'),
-        axeCore: await leerVersion('axe-core/package.json'),
-        navegador: `Chromium ${navegador.version()}`,
-      },
-      entorno: {
-        sistemaOperativo: `${type()} ${release()}`,
-        agenteUsuario: await pagina.evaluate<string>('navigator.userAgent'),
-        anchoVentana: VENTANA.width,
-        altoVentana: VENTANA.height,
-        temaColor: TEMA_COLOR,
-      },
-    };
+async function auditar(portales: PortalPorRecorrer[], pausaMilisegundos: number): Promise<void> {
+  const necesarias: Variable[] = [
+    ...(portales.some(requiereSesion) ? (['UAA_USUARIO', 'UAA_CONTRASENA'] as const) : []),
+    ...(portales.some(requiereCurso) ? (['UAA_CURSO_ID'] as const) : []),
+  ];
+  await conNavegador(necesarias, pausaMilisegundos, async (navegador, opciones) => {
+    const conteo: Record<Severidad, number> = { critica: 0, grave: 0, moderada: 0, menor: 0 };
+    const ejecucion = await describirEjecucion(navegador, portales, opciones);
     await guardarEjecucion(ejecucion);
 
-    for await (const paso of recorrerFlujo(pagina, flujo, pausaMilisegundos)) {
-      for (const accion of paso.accionesSinAuditar ?? []) {
-        console.log(`Acción sin auditar, antes de ${paso.id}: ${describirAccion(accion)}`);
+    for (const grupo of portales) {
+      for await (const alcanzado of recorrerPortal(navegador, grupo, opciones)) {
+        const { paso } = alcanzado;
+        for (const accion of paso.accionesSinAuditar ?? []) {
+          console.log(`Acción sin auditar, antes de ${paso.id}: ${describirAccion(accion)}`);
+        }
+        console.log(`Auditando ${paso.id}: ${paso.descripcion}`);
+        const estado = await auditarPaso(alcanzado, ejecucion.id);
+        console.log(
+          `  ${estado.violaciones.length} violaciones, ${estado.componentes.length} componentes, ${estado.documentos.length} documentos`,
+        );
+        for (const { severidad } of estado.violaciones) conteo[severidad] += 1;
       }
-      console.log(`Auditando ${paso.id}: ${paso.descripcion}`);
-      const estado = await auditarPaso(pagina, flujo, paso, ejecucion.id);
-      console.log(
-        `  ${estado.violaciones.length} violaciones, ${estado.componentes.length} componentes, ${estado.documentos.length} documentos`,
-      );
-      for (const { severidad } of estado.violaciones) conteo[severidad] += 1;
     }
 
     ejecucion.finalizadaEn = new Date().toISOString();
@@ -118,18 +178,42 @@ async function auditar(codigo: string, pausaMilisegundos: number): Promise<void>
       console.log(`  ${severidad.padEnd(9)} ${cantidad}`);
     }
     console.log(`\nResultados: ${relative(process.cwd(), carpetaEjecucion(ejecucion.id))}`);
-  } finally {
-    await navegador.close();
-  }
+  });
 }
 
-async function auditarPaso(
-  pagina: Page,
-  flujo: Flujo,
-  paso: Paso,
-  idEjecucion: string,
-): Promise<EstadoCapturado> {
-  const carpeta = carpetaEstado(idEjecucion, flujo.codigo, paso.id);
+async function describirEjecucion(
+  navegador: Browser,
+  portales: PortalPorRecorrer[],
+  { contexto }: OpcionesDelPortal,
+): Promise<Ejecucion> {
+  const inicio = new Date().toISOString();
+  const pagina = await navegador.newPage(contexto);
+  const agenteUsuario = await pagina.evaluate<string>('navigator.userAgent');
+  await pagina.close();
+  return {
+    id: inicio.replace(/[:.]/g, '-'),
+    iniciadaEn: inicio,
+    finalizadaEn: null,
+    flujos: portales.flatMap(({ flujos }) => flujos.map(({ codigo }) => codigo)),
+    etiquetasAxe: ETIQUETAS_AXE,
+    versiones: {
+      herramienta: await leerVersion(join(RAIZ, 'package.json')),
+      node: process.versions.node,
+      playwright: await leerVersion('playwright/package.json'),
+      axeCore: await leerVersion('axe-core/package.json'),
+      navegador: `Chromium ${navegador.version()}`,
+    },
+    entorno: {
+      sistemaOperativo: `${type()} ${release()}`,
+      agenteUsuario,
+      anchoVentana: VENTANA.width,
+      altoVentana: VENTANA.height,
+      temaColor: TEMA_COLOR,
+    },
+  };
+}
+
+async function capturarYAuditar(pagina: Page, paso: Paso, carpeta: string) {
   const declarados = paso.componentes ?? [];
   const documentos = await detectarDocumentos(pagina);
   const capturadoEn = new Date().toISOString();
@@ -143,6 +227,33 @@ async function auditarPaso(
     informarDiferencia(declarado, encontrados.length);
     auditados.push(...encontrados);
   }
+  return { capturadoEn, documentos, archivos, auditoria, auditados };
+}
+
+async function auditarPaso(
+  { pagina, flujo, paso, conSesion, exigirSesionVigente }: PasoAlcanzado,
+  idEjecucion: string,
+): Promise<EstadoCapturado> {
+  const carpeta = carpetaEstado(idEjecucion, flujo.codigo, paso.id);
+  const exigirSesionODescartar = async () => {
+    try {
+      await exigirSesionVigente();
+    } catch (error) {
+      await rm(carpeta, { recursive: true, force: true });
+      throw error;
+    }
+  };
+
+  const { capturadoEn, documentos, archivos, auditoria, auditados } = await capturarYAuditar(
+    pagina,
+    paso,
+    carpeta,
+  ).catch(async (error: unknown) => {
+    await pagina.waitForLoadState('load').catch(() => {});
+    await exigirSesionODescartar();
+    throw error;
+  });
+  await exigirSesionODescartar();
 
   const estado: EstadoCapturado = {
     idEjecucion,
@@ -151,7 +262,7 @@ async function auditarPaso(
     paso: paso.id,
     descripcion: paso.descripcion,
     direccion: quitarParametros(pagina.url()),
-    requiereSesion: flujo.requiereSesion,
+    requiereSesion: conSesion,
     accionesSinAuditar: (paso.accionesSinAuditar ?? []).map(prepararRegistro),
     capturadoEn,
     archivos: { ...archivos, axeCrudo: 'axe-crudo.json' },
@@ -216,23 +327,53 @@ function informarDiferencia(declarado: ComponenteDeclarado, cantidad: number): v
   );
 }
 
-async function buscarFlujo(codigo: string): Promise<Flujo> {
+function exigirPortal(nombre: string): Portal {
+  const portal = PORTALES.find((conocido) => conocido === nombre);
+  if (!portal) throw new Error(`el portal «${nombre}» no existe. Portales: ${PORTALES.join(', ')}`);
+  return portal;
+}
+
+async function leerCatalogo(): Promise<Catalogo> {
   const carpeta = join(RAIZ, 'flujos');
   const archivos = (await readdir(carpeta)).filter((nombre) => nombre.endsWith('.ts'));
   const modulos = await Promise.all(
     archivos.map(
-      (nombre) => import(pathToFileURL(join(carpeta, nombre)).href) as Promise<{ flujos: Flujo[] }>,
+      (nombre) =>
+        import(pathToFileURL(join(carpeta, nombre)).href) as Promise<{
+          flujos?: Flujo[];
+          sesion?: SesionDeclarada;
+        }>,
     ),
   );
-  const declarados = modulos.flatMap((modulo) => modulo.flujos);
-  const [flujo, repetido] = declarados.filter((candidato) => candidato.codigo === codigo);
-  if (!flujo) {
-    const codigos = declarados.map((candidato) => candidato.codigo).join(', ');
-    throw new Error(`el flujo «${codigo}» no está declarado. Disponibles: ${codigos}`);
+  const flujos = modulos.flatMap((modulo) => modulo.flujos ?? []);
+  const sesiones = modulos.flatMap(({ sesion }) => (sesion ? [sesion] : []));
+  exigirSinRepetir(
+    'el flujo',
+    flujos.map(({ codigo }) => codigo),
+  );
+  exigirSinRepetir(
+    'la sesión del portal',
+    sesiones.map(({ portal }) => portal),
+  );
+  return { flujos, sesiones };
+}
+
+function exigirSinRepetir(que: string, nombres: string[]): void {
+  const repetido = nombres.find((nombre, indice) => nombres.indexOf(nombre) !== indice);
+  if (repetido) throw new Error(`${que} «${repetido}» está declarado más de una vez`);
+}
+
+function elegirFlujos(declarados: Flujo[], codigos: string[], portal?: Portal): Flujo[] {
+  for (const codigo of codigos) {
+    if (declarados.some((flujo) => flujo.codigo === codigo)) continue;
+    const disponibles = declarados.map((flujo) => flujo.codigo).join(', ');
+    throw new Error(`el flujo «${codigo}» no está declarado. Disponibles: ${disponibles}`);
   }
-  if (repetido) throw new Error(`el flujo «${codigo}» está declarado más de una vez`);
-  validarFlujo(flujo);
-  return flujo;
+  if (codigos.length > 0) return declarados.filter(({ codigo }) => codigos.includes(codigo));
+  if (!portal) return declarados;
+  const propios = declarados.filter((flujo) => flujo.portal === portal);
+  if (propios.length === 0) throw new Error(`el portal «${portal}» no tiene flujos declarados`);
+  return propios;
 }
 
 async function leerVersion(manifiesto: string): Promise<string> {
@@ -240,13 +381,13 @@ async function leerVersion(manifiesto: string): Promise<string> {
   return (JSON.parse(await readFile(ruta, 'utf8')) as { version: string }).version;
 }
 
-function prepararRegistro(accion: Accion): Accion {
+function prepararRegistro(accion: AccionSinAuditar): AccionSinAuditar {
   return accion.tipo === 'navegar'
     ? { ...accion, direccion: quitarParametros(accion.direccion) }
     : accion;
 }
 
-function describirAccion(accion: Accion): string {
+function describirAccion(accion: AccionSinAuditar): string {
   switch (accion.tipo) {
     case 'navegar':
       return `navegar a ${quitarParametros(accion.direccion)}`;
@@ -262,9 +403,19 @@ function quitarParametros(direccion: string): string {
   return origin + pathname;
 }
 
+function quitarFragmentosDePagina(mensaje: string): string {
+  const [primera = '', ...resto] = stripVTControlCharacters(mensaje).split('\n');
+  const esperado = resto.find((linea) => /^\s*- waiting for (locator|getBy)/.test(linea));
+  return esperado ? `${primera} (${esperado.trim().slice(2)})` : primera;
+}
+
+function describirError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 try {
   await principal();
 } catch (error) {
-  console.error(`Error: ${error instanceof Error ? error.message : String(error)}`);
+  console.error(`Error: ${describirError(error)}`);
   process.exitCode = 1;
 }

@@ -1,6 +1,6 @@
 # 0027. Los controles prohibidos se comprueban sobre el elemento real, justo antes de cada clic
 
-- **Estado:** aceptada
+- **Estado:** aceptada. El [ADR 0028](0028-sesion-por-portal-sin-guardarla.md) agrega los prohibidos de un portal y extiende la comprobación al inicio y al cierre de sesión
 - **Fecha:** 2026-12-25
 - **Origen:** decisión 3 del autor para T-08. Reemplaza del ADR 0019 cómo se declaran los prohibidos y cuándo se comprueban.
 

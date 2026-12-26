@@ -9,7 +9,7 @@ Un ADR aceptado no se reescribe. Si una decisión cambia, se escribe un ADR nuev
 | [0001](0001-chromium-completo.md) | Auditar con el Chromium completo de Playwright | Aceptada; 0014 reemplaza cómo se fija la ubicación |
 | [0002](0002-registrar-ejecucion-al-empezar.md) | Registrar la ejecución al empezar y al terminar | Aceptada |
 | [0003](0003-sin-parametros-en-direcciones.md) | No guardar parámetros en el campo `direccion` de `estado.json` | Aceptada; 0024 decide cómo anonimizar `axe-crudo.json` |
-| [0004](0004-dos-capas-para-datos-y-secretos.md) | Dos capas para que los datos de los portales y los secretos no entren al repositorio | Aceptada |
+| [0004](0004-dos-capas-para-datos-y-secretos.md) | Dos capas para que los datos de los portales y los secretos no entren al repositorio | Aceptada; 0028 elimina `sesiones/` y 0029 exceptúa `.env.example` |
 | [0005](0005-error-http-aborta-el-paso.md) | Un paso con respuesta HTTP de error no se audita | Aceptada |
 | [0006](0006-recorrido-generador-con-pausa.md) | El recorrido es un generador con pausa entre pasos | Aceptada |
 | [0007](0007-etiquetas-axe-niveles-a-aa.md) | Auditar los niveles A y AA de las Pautas 2.0, 2.1 y 2.2 | Aceptada |
@@ -32,4 +32,6 @@ Un ADR aceptado no se reescribe. Si una decisión cambia, se escribe un ADR nuev
 | [0024](0024-anonimizar-en-el-navegador.md) | La anonimización se hace en el navegador, antes de auditar y de capturar | Aceptada, sin implementar (T-08) |
 | [0025](0025-tres-formas-de-senalar-un-control.md) | Un control se señala por nombre exacto, por patrón anclado o por selector y posición | Aceptada |
 | [0026](0026-acciones-sin-auditar.md) | Las acciones que no producen un estado se declaran como acciones sin auditar | Aceptada |
-| [0027](0027-prohibidos-sobre-el-elemento-real.md) | Los controles prohibidos se comprueban sobre el elemento real, justo antes de cada clic | Aceptada |
+| [0027](0027-prohibidos-sobre-el-elemento-real.md) | Los controles prohibidos se comprueban sobre el elemento real, justo antes de cada clic | Aceptada; 0028 la extiende al inicio y al cierre de sesión |
+| [0028](0028-sesion-por-portal-sin-guardarla.md) | La herramienta inicia y cierra la sesión de cada portal, una vez por ejecución y sin guardarla | Aceptada |
+| [0029](0029-configuracion-local-validada.md) | Las credenciales y el curso vienen de una configuración local validada, y ningún mensaje los muestra | Aceptada |

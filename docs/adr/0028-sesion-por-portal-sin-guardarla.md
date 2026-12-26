@@ -47,4 +47,5 @@ Los flujos T4, T5 y T7 a T11 necesitan una sesión. La guía proponía que el au
 - Si no se puede cerrar la sesión, avisa para que el autor la cierre a mano. Si no había otro error, la ejecución termina con ese.
 - Interrumpir la herramienta con Ctrl+C no cierra la sesión en el portal; solo se descarta el navegador.
 - La UAApp web muestra el inicio un instante antes de volver al formulario. Sus pasos tienen que declarar una espera adicional para no dar por buena esa pantalla.
-- Los selectores de la UAApp web y del portal de pagos se vieron con una ventana de 1863 píxeles de ancho, no con los 1366 de la herramienta. La pérdida de sesión del portal de pagos se vio al recargar, no por tiempo. Falta probarlos en los portales, con autorización del autor.
+- El 26/12/2026 el autor ejecutó `probar-sesion` en los tres portales, con la ventana de 1366 píxeles de la herramienta: en los tres se inició y se cerró la sesión. Antes hubo que señalar por selector la contraseña de la UAApp web, porque dos elementos tienen ese texto de ejemplo.
+- La señal de sesión perdida no se probó con la herramienta en ningún portal real, solo con páginas locales. La del portal de pagos se vio al recargar, no por tiempo.

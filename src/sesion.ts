@@ -82,10 +82,13 @@ export function prepararSesion(
   const { portal, inicio, caducada, cierre } = declarada;
   let estado: 'sin iniciar' | 'enviada' | 'abierta' | 'cerrada' = 'sin iniciar';
   const enviosSinRespuesta = new Set<Request>();
+  const codigosDelEnvio = new Set<number>();
   pagina.on('request', (pedido) => {
     if (estado === 'enviada' && pedido.method() !== 'GET') enviosSinRespuesta.add(pedido);
   });
-  pagina.on('response', (respuesta) => enviosSinRespuesta.delete(respuesta.request()));
+  pagina.on('response', (respuesta) => {
+    if (enviosSinRespuesta.delete(respuesta.request())) codigosDelEnvio.add(respuesta.status());
+  });
 
   const reunir = (prohibidos: ControlProhibido[]) => [
     ...(declarada.controlesProhibidos ?? []),
@@ -101,6 +104,15 @@ export function prepararSesion(
       coincideLaDireccion(pagina.url(), caducada.direccion) ||
       (await estaVisible(ubicarCampo(pagina, inicio.usuario)))
     );
+  };
+
+  const describirEnvio = () => {
+    if (codigosDelEnvio.size > 0) {
+      return `El portal respondió al envío con el código HTTP ${[...codigosDelEnvio].join(', ')}`;
+    }
+    return enviosSinRespuesta.size > 0
+      ? 'El portal no respondió al envío'
+      : 'No se registró ningún envío del formulario';
   };
 
   const muestraElInicio = (milisegundos = LIMITE_DE_CONSULTA) =>
@@ -146,7 +158,7 @@ export function prepararSesion(
         const esperaRespuesta = error instanceof errors.TimeoutError && enviosSinRespuesta.size > 0;
         if (!esperaRespuesta) throw error;
       }
-      await esperarLlegada(pagina, declarada);
+      await esperarLlegada(pagina, declarada, describirEnvio);
       estado = 'abierta';
     },
 
@@ -247,7 +259,11 @@ async function completarCampo(
   }
 }
 
-async function esperarLlegada(pagina: Page, { portal, inicio }: SesionDeclarada): Promise<void> {
+async function esperarLlegada(
+  pagina: Page,
+  { portal, inicio }: SesionDeclarada,
+  describirEnvio: () => string,
+): Promise<void> {
   try {
     await visibles(pagina, inicio.llegada)
       .or(visibles(pagina, SELECTOR_DE_VERIFICACION))
@@ -255,7 +271,7 @@ async function esperarLlegada(pagina: Page, { portal, inicio }: SesionDeclarada)
       .waitFor();
   } catch {
     throw new Error(
-      `el portal «${portal}» no llegó a la pantalla que sigue al inicio de sesión. No se reintenta: revisa el usuario y la contraseña, y si el portal muestra un aviso`,
+      `el portal «${portal}» no llegó a la pantalla que sigue al inicio de sesión. No se reintenta: revisa el usuario y la contraseña, y si el portal muestra un aviso. ${describirEnvio()}`,
     );
   }
   await exigirSinVerificacion(pagina, portal);

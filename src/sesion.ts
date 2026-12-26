@@ -1,11 +1,13 @@
-import type { Locator, Page } from 'playwright';
+import { errors, type Locator, type Page, type Request } from 'playwright';
 import {
   accionarControl,
+  conLimite,
   declaraLoMismo,
   exigirControlBienDeclarado,
   exigirControlPermitido,
   exigirProhibidoBienDeclarado,
   exigirTexto,
+  normalizarNombre,
   type SesionDelRecorrido,
   ubicarControl,
 } from './recorrido.ts';
@@ -21,14 +23,19 @@ const SELECTOR_DE_VERIFICACION = [
   'input[autocomplete="one-time-code"]',
 ].join();
 
+const LIMITE_DE_CONSULTA = 5_000;
+const LIMITE_ANTES_DE_CERRAR = 1_000;
+
 export interface Credenciales {
   usuario: string;
   contrasena: string;
 }
 
+export type Cierre = 'cerrada' | 'perdida' | 'dudosa' | 'sin sesión';
+
 export interface SesionDelPortal extends SesionDelRecorrido {
   estaAbierta: () => boolean;
-  cerrar: (controlesProhibidos: ControlProhibido[]) => Promise<boolean>;
+  cerrar: (controlesProhibidos: ControlProhibido[]) => Promise<Cierre>;
 }
 
 export function validarSesion(sesion: SesionDeclarada): void {
@@ -56,6 +63,14 @@ export function validarSesion(sesion: SesionDeclarada): void {
   for (const control of [inicio.enviar, cierre.control]) {
     exigirControlBienDeclarado(origen, control);
   }
+  if (cierre.texto !== undefined) {
+    exigirTexto(origen, 'texto', cierre.texto);
+    if (!('selector' in cierre.control)) {
+      throw new Error(
+        `${origen} declara el «texto» del cierre, que solo se declara si el control se señala por selector`,
+      );
+    }
+  }
   exigirControlPermitido(inicio.enviar, controlesProhibidos);
 }
 
@@ -66,13 +81,18 @@ export function prepararSesion(
 ): SesionDelPortal {
   const { portal, inicio, caducada, cierre } = declarada;
   let estado: 'sin iniciar' | 'enviada' | 'abierta' | 'cerrada' = 'sin iniciar';
+  const enviosSinRespuesta = new Set<Request>();
+  pagina.on('request', (pedido) => {
+    if (estado === 'enviada' && pedido.method() !== 'GET') enviosSinRespuesta.add(pedido);
+  });
+  pagina.on('response', (respuesta) => enviosSinRespuesta.delete(respuesta.request()));
 
   const reunir = (prohibidos: ControlProhibido[]) => [
     ...(declarada.controlesProhibidos ?? []),
     ...prohibidos,
   ];
 
-  const muestraElInicio = async () => {
+  const consultarInicio = async () => {
     if ('visible' in caducada) {
       const hayFormulario = await estaVisible(pagina.locator(caducada.visible));
       return hayFormulario && (await pagina.locator(caducada.ausente).count()) === 0;
@@ -81,6 +101,32 @@ export function prepararSesion(
       coincideLaDireccion(pagina.url(), caducada.direccion) ||
       (await estaVisible(ubicarCampo(pagina, inicio.usuario)))
     );
+  };
+
+  const muestraElInicio = (milisegundos = LIMITE_DE_CONSULTA) =>
+    conLimite(consultarInicio(), milisegundos);
+
+  const vuelveAlInicio = async () => {
+    if (await muestraElInicio()) return true;
+    const formulario =
+      'visible' in caducada
+        ? pagina.locator(caducada.visible)
+        : ubicarCampo(pagina, inicio.usuario);
+    await ubicarControl(pagina, cierre.control)
+      .or(formulario)
+      .filter({ visible: true })
+      .first()
+      .waitFor();
+    return muestraElInicio();
+  };
+
+  const accionarCierre = async (controlesProhibidos: ControlProhibido[]) => {
+    const prohibidos = reunir(controlesProhibidos).filter(
+      (prohibido) => !declaraElCierre(declarada, prohibido),
+    );
+    await exigirTextoDelCierre(pagina, declarada);
+    await accionarControlUnico(pagina, cierre.control, prohibidos);
+    await visibles(pagina, cierre.llegada).first().waitFor();
   };
 
   return {
@@ -94,13 +140,24 @@ export function prepararSesion(
       await completarCampo(pagina, declarada, 'usuario', credenciales.usuario);
       await completarCampo(pagina, declarada, 'contrasena', credenciales.contrasena);
       estado = 'enviada';
-      await accionarControlUnico(pagina, inicio.enviar, reunir(controlesProhibidos));
+      try {
+        await accionarControlUnico(pagina, inicio.enviar, reunir(controlesProhibidos));
+      } catch (error) {
+        const esperaRespuesta = error instanceof errors.TimeoutError && enviosSinRespuesta.size > 0;
+        if (!esperaRespuesta) throw error;
+      }
       await esperarLlegada(pagina, declarada);
       estado = 'abierta';
     },
 
     async exigirVigente(paso) {
-      if (estado !== 'abierta' || !(await muestraElInicio())) return;
+      if (estado !== 'abierta') return;
+      const seMuestra = await muestraElInicio().catch(() => {
+        throw new Error(
+          `el portal «${portal}» no respondió en el paso ${paso.id} y no se pudo comprobar si la sesión seguía abierta`,
+        );
+      });
+      if (!seMuestra) return;
       estado = 'cerrada';
       throw new Error(
         `la sesión del portal «${portal}» caducó en el paso ${paso.id}: el portal volvió al inicio de sesión`,
@@ -108,20 +165,45 @@ export function prepararSesion(
     },
 
     async cerrar(controlesProhibidos) {
-      const hayQueCerrar = estado === 'enviada' || estado === 'abierta';
+      const anterior = estado;
       estado = 'cerrada';
-      if (!hayQueCerrar || (await muestraElInicio())) return false;
-      const prohibidos = reunir(controlesProhibidos).filter(
-        (prohibido) => !declaraLoMismo(cierre.control, prohibido),
-      );
-      if (cierre.direccion && !(await estaVisible(ubicarControl(pagina, cierre.control)))) {
-        await pagina.goto(cierre.direccion, { waitUntil: 'load' });
+      if (anterior !== 'enviada' && anterior !== 'abierta') return 'sin sesión';
+      if (anterior === 'abierta') {
+        const seMuestra = await muestraElInicio(LIMITE_ANTES_DE_CERRAR).catch(() => false);
+        if (seMuestra) return 'perdida';
       }
-      await accionarControlUnico(pagina, cierre.control, prohibidos);
-      await visibles(pagina, cierre.llegada).first().waitFor();
-      return true;
+      if (cierre.direccion) await pagina.goto(cierre.direccion, { waitUntil: 'load' });
+      if (!(await vuelveAlInicio())) {
+        try {
+          await accionarCierre(controlesProhibidos);
+          return 'cerrada';
+        } catch (error) {
+          if (!(await muestraElInicio().catch(() => false))) throw error;
+        }
+      }
+      if (anterior === 'abierta') return 'perdida';
+      return cierre.direccion && enviosSinRespuesta.size === 0 ? 'sin sesión' : 'dudosa';
     },
   };
+}
+
+function declaraElCierre({ cierre }: SesionDeclarada, prohibido: ControlProhibido): boolean {
+  if (declaraLoMismo(cierre.control, prohibido)) return true;
+  return (
+    cierre.texto !== undefined && declaraLoMismo({ rol: 'button', nombre: cierre.texto }, prohibido)
+  );
+}
+
+async function exigirTextoDelCierre(
+  pagina: Page,
+  { portal, cierre }: SesionDeclarada,
+): Promise<void> {
+  if (cierre.texto === undefined) return;
+  const texto = await ubicarControl(pagina, cierre.control).innerText();
+  if (normalizarNombre(texto) === normalizarNombre(cierre.texto)) return;
+  throw new Error(
+    `el control de cierre de sesión del portal «${portal}» no muestra el texto «${cierre.texto}» y no se acciona`,
+  );
 }
 
 async function accionarControlUnico(

@@ -23,6 +23,7 @@ export const sesion = {
       posicion: 1,
       motivo: '«Salir» no tiene rol de botón ni de enlace, y hay dos controles con ese texto',
     },
+    texto: 'Salir',
     llegada: 'app-login ion-input[name=user]',
   },
   controlesProhibidos: [{ selector: SALIR_EN_LA_LISTA }, { selector: SALIR_EN_LA_CABECERA }],

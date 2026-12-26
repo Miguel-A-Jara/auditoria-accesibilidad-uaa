@@ -10,6 +10,7 @@ import {
   validarFlujo,
 } from './recorrido.ts';
 import {
+  type Cierre,
   type Credenciales,
   prepararSesion,
   type SesionDelPortal,
@@ -127,12 +128,18 @@ export async function probarSesion(
   try {
     const sesion = abrirSesion(await contexto.newPage(), grupo, opciones);
     let terminado = false;
+    let cierre: Cierre;
     try {
       await sesion.iniciar([]);
       opciones.informar(`Sesión iniciada en el portal «${grupo.portal}»`);
       terminado = true;
     } finally {
-      await cerrarSesion(sesion, grupo, opciones, terminado);
+      cierre = await cerrarSesion(sesion, grupo, opciones, terminado);
+    }
+    if (cierre !== 'cerrada') {
+      throw new Error(
+        `la sesión del portal «${grupo.portal}» se inició, pero el portal volvió al inicio de sesión antes de cerrarla`,
+      );
     }
   } finally {
     await contexto.close();
@@ -154,16 +161,23 @@ async function cerrarSesion(
   { portal, flujos }: PortalPorRecorrer,
   { informar, pausaMilisegundos }: OpcionesDelPortal,
   terminado: boolean,
-): Promise<void> {
+): Promise<Cierre> {
   try {
     await pausar(pausaMilisegundos);
-    if (await sesion.cerrar(flujos.flatMap(prohibidosDe))) {
-      informar(`Sesión cerrada en el portal «${portal}»`);
-    }
+    const cierre = await sesion.cerrar(flujos.flatMap(prohibidosDe));
+    if (cierre !== 'sin sesión') informar(describirCierre(cierre, portal));
+    return cierre;
   } catch (error) {
     informar(`Aviso: no se pudo cerrar la sesión del portal «${portal}». Ciérrala a mano`);
     if (terminado) throw error;
+    return 'dudosa';
   }
+}
+
+function describirCierre(cierre: Exclude<Cierre, 'sin sesión'>, portal: Portal): string {
+  if (cierre === 'cerrada') return `Sesión cerrada en el portal «${portal}»`;
+  if (cierre === 'perdida') return `La sesión del portal «${portal}» ya no estaba abierta`;
+  return `Aviso: la sesión del portal «${portal}» pudo quedar abierta. Revísala a mano`;
 }
 
 function validarPortal({ portal, flujos, sesion }: PortalPorRecorrer): void {

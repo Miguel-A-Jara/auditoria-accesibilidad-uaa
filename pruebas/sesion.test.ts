@@ -265,7 +265,56 @@ describe('recorrerPortal con un portal falso', () => {
     await expect(conLimite(() => recorrer(agrupar([flujos.notas])))).rejects.toThrow(
       'código adicional',
     );
-    expect(mensajes.at(-1)).toContain('Aviso: no se pudo cerrar la sesión');
+    expect(mensajes.join()).not.toContain('Aviso');
+  });
+
+  it(
+    'avisa que la sesión pudo quedar abierta si el portal no respondió al inicio',
+    { timeout: 15_000 },
+    async () => {
+      portal.abrirSesionSin('respuesta');
+      await expect(conLimite(() => recorrer(agrupar([flujos.notas])))).rejects.toThrow(
+        'no llegó a la pantalla que sigue',
+      );
+      expect(contar('POST /entrar')).toBe(1);
+      expect(mensajes.at(-1)).toContain('pudo quedar abierta. Revísala a mano');
+    },
+  );
+
+  it('cierra la sesión que se abrió aunque siga a la vista el formulario', async () => {
+    portal.abrirSesionSin('avance');
+    await expect(conLimite(() => recorrer(agrupar([flujos.notas])))).rejects.toThrow(
+      'no llegó a la pantalla que sigue',
+    );
+    expect(portal.sesiones.size).toBe(0);
+    expect(mensajes.at(-1)).toBe('Sesión cerrada en el portal «ecampus»');
+  });
+
+  it('cierra la sesión aunque un diálogo tape la última pantalla', async () => {
+    portal.mostrarEnLasNotas('<div style="position:fixed;inset:0;z-index:9">Diálogo</div>');
+    await conLimite(() => recorrer(agrupar([flujos.notas])));
+    expect(portal.sesiones.size).toBe(0);
+  });
+
+  it('termina bien si la sesión caducó después del último paso', async () => {
+    await conLimite(() =>
+      recorrer(agrupar([flujos.notas]), crearOpciones(), () => portal.caducar()),
+    );
+    expect(mensajes.at(-1)).toContain('ya no estaba abierta');
+  });
+
+  it('termina bien si la sesión caduca justo al cerrarla', async () => {
+    portal.mostrarAlLlegar(`<script>
+      if (sessionStorage.visto) document.cookie = 'sesion=; Max-Age=0; Path=/';
+      sessionStorage.visto = 1;
+    </script>`);
+    const { cierre } = declararSesion(portal.origen);
+    const grupo = agrupar([{ ...flujos.inicio, pasos: flujos.inicio.pasos.slice(0, 2) }], {
+      cierre,
+    });
+    await conLimite(() => recorrer(grupo));
+    expect(contar('GET /salir')).toBe(1);
+    expect(mensajes.at(-1)).toContain('ya no estaba abierta');
   });
 
   it('no muestra la contraseña si no puede completar el campo', async () => {
@@ -323,10 +372,19 @@ describe('recorrerPortal con un portal falso', () => {
       'GET /login',
       'POST /entrar',
       'GET /inicio',
+      'GET /inicio',
       'GET /salir',
       'GET /',
     ]);
     expect(() => prepararPrueba('portal-pagos', [])).toThrow('no declara su inicio');
+  });
+
+  it('la prueba falla si el portal vuelve al formulario antes del cierre', async () => {
+    portal.mostrarAlLlegar('<script>setTimeout(() => (location.href = "/login"), 50)</script>');
+    const grupo = prepararPrueba('ecampus', [declararSesion(portal.origen)]);
+    const prueba = probarSesion(navegador, grupo, crearOpciones({ pausaMilisegundos: 500 }));
+    await expect(prueba).rejects.toThrow('volvió al inicio de sesión antes de cerrarla');
+    expect(mensajes.join()).not.toContain('Sesión cerrada');
   });
 
   async function conLimite<T>(tarea: () => Promise<T>): Promise<T> {

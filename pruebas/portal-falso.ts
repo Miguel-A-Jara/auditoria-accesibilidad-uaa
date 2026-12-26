@@ -19,6 +19,9 @@ export interface PortalFalso {
   caducar: () => void;
   mostrarEnElInicio: (html: string) => void;
   mostrarAlEntrar: (html: string) => void;
+  mostrarAlLlegar: (html: string) => void;
+  mostrarEnLasNotas: (html: string) => void;
+  abrirSesionSin: (falta: 'respuesta' | 'avance') => void;
   cerrar: () => Promise<void>;
 }
 
@@ -27,6 +30,9 @@ export async function abrirPortalFalso(): Promise<PortalFalso> {
   const sesiones = new Set<string>();
   let agregadoAlInicio = '';
   let alEntrar = '';
+  let agregadoAlLlegar = '';
+  let agregadoALasNotas = '';
+  let faltaAlEntrar: 'respuesta' | 'avance' | undefined;
 
   const servidor = createServer((pedido, respuesta) => {
     void responder(pedido, respuesta);
@@ -61,7 +67,9 @@ export async function abrirPortalFalso(): Promise<PortalFalso> {
       }
       const nueva = randomUUID();
       sesiones.add(nueva);
-      return redirigir('/inicio', `sesion=${nueva}; Path=/`);
+      if (faltaAlEntrar === 'respuesta') return;
+      const destino = faltaAlEntrar === 'avance' ? '/login' : '/inicio';
+      return redirigir(destino, `sesion=${nueva}; Path=/`);
     }
     if (!sesiones.has(clave)) return redirigir('/login?errorcode=4');
     if (pathname === '/salir') {
@@ -69,11 +77,16 @@ export async function abrirPortalFalso(): Promise<PortalFalso> {
       return redirigir('/');
     }
     const pie = '<footer><a href="/salir">Cerrar sesión</a></footer>';
-    if (pathname === '/inicio') return mostrar(`<h1 id="inicio">Mis cursos</h1>${pie}`);
+    if (pathname === '/inicio') {
+      return mostrar(`<h1 id="inicio">Mis cursos</h1>${pie}${agregadoAlLlegar}`);
+    }
     if (pathname === '/curso' && searchParams.get('id') === CURSO) {
       return mostrar(`<h1 id="curso">Curso</h1><img src="data:," width="9" height="9">${pie}`);
     }
-    if (pathname === '/notas') return mostrar(`<h1 id="notas">Notas</h1>${ALUMNO}${ALUMNO}${pie}`);
+    if (pathname === '/sin-respuesta') return;
+    if (pathname === '/notas') {
+      return mostrar(`<h1 id="notas">Notas</h1>${ALUMNO}${ALUMNO}${pie}${agregadoALasNotas}`);
+    }
     return mostrar(`<h1>Error</h1>${pie}`, 500);
   }
 
@@ -87,6 +100,9 @@ export async function abrirPortalFalso(): Promise<PortalFalso> {
     caducar: () => sesiones.clear(),
     mostrarEnElInicio: (html) => (agregadoAlInicio = html),
     mostrarAlEntrar: (html) => (alEntrar = html),
+    mostrarAlLlegar: (html) => (agregadoAlLlegar = html),
+    mostrarEnLasNotas: (html) => (agregadoALasNotas = html),
+    abrirSesionSin: (falta) => (faltaAlEntrar = falta),
     cerrar: () =>
       new Promise((listo) => {
         servidor.close(() => listo());

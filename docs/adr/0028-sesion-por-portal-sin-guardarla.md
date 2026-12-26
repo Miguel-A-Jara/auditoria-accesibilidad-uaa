@@ -18,18 +18,25 @@ Los flujos T4, T5 y T7 a T11 necesitan una sesión. La guía proponía que el au
 
 **Verificaciones.** Si aparece una verificación contra robots (reCAPTCHA, hCaptcha o Turnstile) o un campo de código de un solo uso, la herramienta se detiene y avisa. Si ya está en el formulario, no escribe las credenciales.
 
-**Sesión perdida.** Se comprueba al terminar cada paso, también si falló, y otra vez después de auditarlo. Si se perdió, el flujo falla y esa pantalla no se guarda. Hay dos señales:
+**Sesión perdida.** Se comprueba al terminar cada paso, también si falló, y otra vez después de auditarlo. Si se perdió, el flujo falla y esa pantalla no se guarda; tampoco si se perdió mientras se la auditaba y la auditoría falló por eso. Hay dos señales:
 
 - Una dirección. En este caso también cuenta que se vea el campo de usuario.
 - Un elemento visible y otro ausente, a la vez. La usa el portal de pagos, que conserva el formulario oculto en el documento mientras hay sesión.
 
-**Cierre.** La herramienta cierra la sesión y descarta el contexto al terminar los flujos del portal, también si algo falla. Es la única acción fuera de la muestra, y esa pantalla no se audita. Si la pantalla actual no muestra el control, abre antes la que declara `cierre.direccion`. Sin eso, un error de red dejaba la sesión abierta.
+**Cierre.** La herramienta cierra la sesión y descarta el contexto al terminar los flujos del portal, también si algo falla. Es la única acción fuera de la muestra, y esa pantalla no se audita. Si el portal declara `cierre.direccion`, la abre siempre antes de cerrar, aunque la pantalla actual muestre el control: puede estar tapado por un diálogo, y un error de red puede haber dejado otra página. El cierre tiene cuatro resultados:
 
-**Prohibidos.** Los del portal se suman a los de cada uno de sus flujos. El inicio de sesión respeta los vigentes en su paso. El cierre respeta los de todos los flujos recorridos, salvo el que declara lo mismo que su propio control: en el portal de pagos, «Salir» está prohibido durante el recorrido y sirve solo para cerrar.
+- **Cerrada:** se accionó el control y se llegó a la pantalla que lo prueba.
+- **Perdida:** el portal ya había cerrado la sesión. Se informa y no es un error, porque los estados ya se auditaron.
+- **Dudosa:** se enviaron las credenciales, no se llegó a entrar y no se puede saber si el portal abrió la sesión. Pasa si nunca respondió al envío, o si el formulario sigue a la vista y no hay `cierre.direccion`. Se avisa para revisarla a mano.
+- **Sin sesión:** no se inició, o el portal respondió y no la abrió.
+
+**Portal que no responde.** Con una navegación pendiente, Playwright espera sin límite cualquier consulta a la página, aunque el clic que la inició ya haya agotado su tiempo. Se comprobó con la versión 1.66.1. Por eso las consultas de sesión y la que sigue a cada clic tienen un límite. Si la página no responde al comprobar la sesión después de un paso, el flujo falla: no se supone que sigue abierta.
+
+**Prohibidos.** Los del portal se suman a los de cada uno de sus flujos. El inicio de sesión respeta los vigentes en su paso. El cierre respeta los de todos los flujos recorridos, salvo el que declara lo mismo que su propio control: en el portal de pagos, «Salir» está prohibido durante el recorrido y sirve solo para cerrar. Si el control se señala por selector, puede declarar en `cierre.texto` el texto que debe mostrar. Así se exceptúa también un prohibido por ese nombre, y la herramienta no acciona el control si muestra otro. Los demás prohibidos por nombre, como un botón de pago, siguen vigentes.
 
 **Un solo elemento.** Si el control de envío o de cierre se señala por selector, el selector tiene que coincidir con un solo elemento. Si no, falla, aunque la posición sea 1.
 
-**Prueba.** `pnpm probar-sesion --portal <portal>` inicia y cierra la sesión sin auditar ni guardar nada.
+**Prueba.** `pnpm probar-sesion --portal <portal>` inicia y cierra la sesión sin auditar ni guardar nada. Si no llega a accionar el control de cierre, termina con error.
 
 ## Consecuencias
 

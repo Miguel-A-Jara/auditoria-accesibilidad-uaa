@@ -4,7 +4,7 @@ import { sesion as ecampus } from '../flujos/ecampus.ts';
 import { sesion as portalPagos } from '../flujos/portal-pagos.ts';
 import { sesion as uaappWeb } from '../flujos/uaapp-web.ts';
 import { prepararSesion, validarSesion } from '../src/sesion.ts';
-import type { Paso, SesionDeclarada } from '../src/tipos.ts';
+import type { ControlProhibido, Paso, SesionDeclarada } from '../src/tipos.ts';
 import { CREDENCIALES } from './portal-falso.ts';
 
 const IMAGEN = '<img alt="" width="20" height="20">';
@@ -38,18 +38,22 @@ const UAAPP = `${ESTILO}<ion-router-outlet>
   </ion-router-outlet><script>
   const salida = document.querySelector('ion-router-outlet');
   const encabezado = '<app-header><ion-button><ion-icon name="log-out-sharp"></ion-icon></ion-button></app-header>';
-  document.querySelector('button').onclick = () => {
+  const entrar = () => {
+    localStorage.sesion = 1;
     document.querySelector('app-login').classList.add('ion-page-hidden');
     salida.insertAdjacentHTML('beforeend', '<app-miscursos class="ion-page-hidden">' + encabezado +
       '</app-miscursos><app-home>' + encabezado + '<app-noticias><ion-card>${IMAGEN}</ion-card></app-noticias></app-home>');
     history.pushState(null, '', '/uaapp/home');
     document.querySelector('app-home ion-button').onclick = () => {
       document.title = 'cerrada';
+      localStorage.clear();
       document.querySelector('app-home').remove();
       document.querySelector('app-login').classList.remove('ion-page-hidden');
       history.pushState(null, '', '/uaapp/login');
     };
-  };</script>`;
+  };
+  document.querySelector('button').onclick = entrar;
+  if (localStorage.sesion && location.pathname === '/uaapp/home') entrar();</script>`;
 
 const PAGOS = `${ESTILO}<app-login>
     <ion-input name="user"><input></ion-input><ion-input name="password"><input type="password"></ion-input>
@@ -120,7 +124,7 @@ describe('sesiones declaradas, con páginas locales que imitan los portales', ()
     await sesion.iniciar([]);
     await sesion.exigirVigente(PASO);
     expect(sesion.estaAbierta()).toBe(true);
-    expect(await sesion.cerrar([])).toBe(true);
+    expect(await sesion.cerrar([])).toBe('cerrada');
     if (portal !== 'ecampus') expect(await pagina.title()).toBe('cerrada');
   });
 
@@ -129,6 +133,43 @@ describe('sesiones declaradas, con páginas locales que imitan los portales', ()
     await sesion.iniciar([]);
     await pagina.goto(direccion);
     await expect(sesion.exigirVigente(PASO)).rejects.toThrow(`«${portal}» caducó en el paso P1-01`);
-    expect(await sesion.cerrar([])).toBe(false);
+    expect(await sesion.cerrar([])).toBe('sin sesión');
+  });
+
+  it.each<[string, ControlProhibido[]]>([
+    ['por nombre', ['Salir', 'Pagar']],
+    ['por patrón', [{ patron: 'sal.*' }, { patron: 'pagar.*' }]],
+  ])('portal-pagos cierra la sesión aunque un flujo prohíba «Salir» %s', async (_caso, lista) => {
+    const sesion = prepararSesion(pagina, portalPagos, CREDENCIALES);
+    await sesion.iniciar([]);
+    expect(await sesion.cerrar(lista)).toBe('cerrada');
+    expect(await pagina.title()).toBe('cerrada');
+  });
+
+  it('portal-pagos no acciona el control de cierre si muestra otro texto', async () => {
+    const sesion = prepararSesion(pagina, portalPagos, CREDENCIALES);
+    await sesion.iniciar([]);
+    await pagina
+      .locator('ion-item')
+      .last()
+      .evaluate((elemento) => (elemento.textContent = 'Pagar'));
+    await pagina
+      .locator('ion-item')
+      .last()
+      .evaluate((elemento) =>
+        elemento.insertAdjacentHTML('afterbegin', '<ion-icon name="exit-outline"></ion-icon>'),
+      );
+    await expect(sesion.cerrar(['Salir'])).rejects.toThrow('no muestra el texto «Salir»');
+    expect(await pagina.title()).not.toBe('cerrada');
+  });
+
+  it('rechaza el texto del cierre si está vacío o si el control ya tiene nombre', () => {
+    const { cierre } = portalPagos;
+    expect(() => validarSesion({ ...portalPagos, cierre: { ...cierre, texto: ' ' } })).toThrow(
+      '«texto» vacío',
+    );
+    expect(() =>
+      validarSesion({ ...ecampus, cierre: { ...ecampus.cierre, texto: 'Cerrar sesión' } }),
+    ).toThrow('solo se declara si el control se señala por selector');
   });
 });

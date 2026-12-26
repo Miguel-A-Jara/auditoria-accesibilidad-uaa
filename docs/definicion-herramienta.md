@@ -292,7 +292,8 @@ export interface SesionDeclarada {
   caducada: SenalDeCaducidad;
   cierre: {
     control: Control;
-    direccion?: string;          // pantalla con el control, si la actual no lo muestra
+    texto?: string;              // texto que debe mostrar, si se señala por selector
+    direccion?: string;          // pantalla con el control; se abre siempre antes de cerrar
     llegada: string;             // selector que prueba que se salio
   };
   controlesProhibidos?: ControlProhibido[];   // valen para todos los flujos del portal

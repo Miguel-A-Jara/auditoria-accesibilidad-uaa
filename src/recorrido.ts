@@ -30,6 +30,7 @@ const SELECTOR_ACCIONABLE = [
   ...ROLES_ACCIONABLES.map((rol) => `[role="${rol}"]`),
 ].join();
 const LIMITE_PARA_FIJAR_EL_CONTROL = 30_000;
+const LIMITE_DE_LA_VIGILANCIA = 2_000;
 const FORMAS_DE_CONTROL = [
   ['rol', 'nombre'],
   ['rol', 'patron'],
@@ -214,7 +215,10 @@ export async function accionarControl(
   try {
     if (!hallazgo) await elemento.click();
   } finally {
-    hallazgo ??= await vigilancia.evaluate(({ terminar }) => terminar()).catch(() => null);
+    hallazgo ??= await conLimite(
+      vigilancia.evaluate(({ terminar }) => terminar()),
+      LIMITE_DE_LA_VIGILANCIA,
+    ).catch(() => null);
   }
   if (hallazgo === 'prohibido') throw errorDeProhibido(control);
   if (hallazgo === 'marco') {
@@ -237,6 +241,18 @@ async function fijarElemento(ubicado: Locator): Promise<ElementHandle<Element>> 
       const sigueEnLaPagina = await elemento.evaluate(({ isConnected }) => isConnected);
       if (sigueEnLaPagina || Date.now() > limite) throw error;
     }
+  }
+}
+
+export async function conLimite<T>(consulta: Promise<T>, milisegundos: number): Promise<T> {
+  const cancelacion = new AbortController();
+  const limite = pausar(milisegundos, undefined, { signal: cancelacion.signal }).then(() => {
+    throw new Error('la página no respondió');
+  });
+  try {
+    return await Promise.race([consulta, limite]);
+  } finally {
+    cancelacion.abort();
   }
 }
 
@@ -518,7 +534,7 @@ function patronDeProhibido(prohibido: NombreProhibido): string {
     : normalizarNombre(prohibido.patron);
 }
 
-function normalizarNombre(nombre: string): string {
+export function normalizarNombre(nombre: string): string {
   return nombre.trim().replace(/\s+/g, ' ');
 }
 

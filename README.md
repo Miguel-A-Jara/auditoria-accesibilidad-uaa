@@ -118,7 +118,7 @@ pnpm probar               # pruebas (vp test); usan el Chromium instalado, sin r
 pnpm buscar-secretos      # busca claves y tokens en todos los archivos
 ```
 
-`pnpm install` activa un gancho de git que revisa cada commit y lo rechaza si contiene un secreto o archivos que no se suben. Para ver si está activo, usa `pnpm exec vp hooks status`.
+`pnpm install` activa un gancho de git que revisa cada commit y lo rechaza si contiene un secreto, archivos que no se suben o un `.env.example` con valores. Para ver si está activo, usa `pnpm exec vp hooks status`.
 
 La cadena de herramientas es [Vite+](https://viteplus.dev/guide/), instalada como dependencia del proyecto. No hace falta instalar `vp` de forma global.
 

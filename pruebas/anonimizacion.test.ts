@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { type Browser, chromium, type Page } from 'playwright';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test';
 import {
@@ -8,6 +10,7 @@ import {
   validarAnonimizacion,
 } from '../src/anonimizacion.ts';
 import { auditarEstado } from '../src/auditoria.ts';
+import { detectarDocumentos } from '../src/captura.ts';
 import type { AnonimizacionDeclarada, ValorDeclarado, ZonaPersonal } from '../src/tipos.ts';
 
 const ORIGEN = 'https://portal.test';
@@ -25,6 +28,7 @@ describe('enmascarar', () => {
   it('conserva la longitud y el tipo de cada carácter', () => {
     expect(enmascarar('Ñandú 12, «Año»')).toBe('Xxxxx 00, «Xxx»');
     expect(enmascarar('Mu%C3%B1oz')).toBe('Xx%30%30xx');
+    expect(enmascarar(enmascarar('Pe&ntilde;a &amp; hijo'))).toBe('Xx&#120;x &amp; xxxx');
   });
 });
 
@@ -52,7 +56,7 @@ describe('prepararBusqueda', () => {
       'mailto:ANA%40uno.test',
       'mailto:XXX%30xxx.xxxx',
     ],
-    ['una clave con signos en HTML', 'contrasena', 'a&"b', '[a&amp;&quot;b]', '[x&xxx;&xxxx;x]'],
+    ['una clave con signos en HTML', 'contrasena', 'a&"b', '[a&amp;&quot;b]', '[x&amp;&quot;x]'],
     [
       'el nombre en otro orden y sin tildes',
       'nombre',
@@ -69,6 +73,28 @@ describe('prepararBusqueda', () => {
       'Mañana, Xxx de la mano',
     ],
     ['las partes de menos de tres letras', 'nombre', 'Li Peña', 'Li Wang y Peña', 'Li Wang y Xxxx'],
+    [
+      'un documento leído con puntos',
+      'documento',
+      '1.234.567',
+      '1.234.567 /alumno/1234567',
+      '0.000.000 /alumno/0000000',
+    ],
+    [
+      'el nombre con entidades HTML',
+      'nombre',
+      'José Peña',
+      'Jos&eacute; Pe&#241;a',
+      'Xxx&#120; Xx&#120;x',
+    ],
+    ['el nombre en Latin-1', 'nombre', 'José Peña', 'Jos%E9%20Pe%F1a', 'Xxx%30%30Xx%30x'],
+    [
+      'el nombre con escapes de código',
+      'nombre',
+      'José Peña',
+      String.raw`Jos\xe9 Pe\xf1a`,
+      String.raw`Xxx\x78 Xx\x78x`,
+    ],
   ])('reemplaza %s', (_caso, dato, valor, texto, esperado) => {
     expect(reemplazarEn(texto, dato, valor)).toBe(esperado);
   });
@@ -326,6 +352,127 @@ describe('anonimizar una página que imita los portales', () => {
     await limpia.restaurar();
     expect(pagina.url()).toBe(direccion);
     expect(await pagina.evaluate('window.sinRecargar')).toBe(true);
+  });
+
+  it('encuentra imágenes y campos dentro de un shadow DOM y avisa si una zona no tiene imágenes', async () => {
+    await pagina.setContent(`<div class="foto"><template shadowrootmode="open">
+      <img src='${FOTO}'><input value="0981"></template></div><div class="fondo"></div>`);
+    const anonimizacion = preparar([
+      { selector: '.foto', imagen: true, texto: true },
+      { selector: '.fondo', imagen: true },
+    ]);
+    await anonimizacion.anonimizar(pagina);
+    expect(await pagina.locator('.foto img').getAttribute('src')).toContain('ccc');
+    expect(await pagina.locator('.foto input').inputValue()).toBe('');
+    expect(anonimizacion.zonasSinCoincidencias()).toEqual([]);
+    expect(anonimizacion.zonasSinImagenes()).toEqual(['.fondo']);
+  });
+
+  it('aplica zonas y valores a «srcdoc» y al marco que se recarga', async () => {
+    const contenido = `<p class='nota'>85</p><p>98765</p><img class='foto' src='${FOTO.replaceAll('"', '%22')}'>`;
+    await pagina.setContent(`<iframe srcdoc="${contenido}"></iframe>`);
+    const marco = pagina.frameLocator('iframe');
+    const medir = () =>
+      marco.locator('.foto').evaluate((imagen: HTMLImageElement) => imagen.offsetWidth);
+    await expect.poll(medir).toBe(40);
+    const anonimizacion = preparar(
+      [
+        { selector: '.nota', texto: true },
+        { selector: '.foto', imagen: true },
+      ],
+      [],
+      { curso: '98765' },
+    );
+    await anonimizacion.anonimizar(pagina);
+    expect(await marco.locator('body').innerText()).toMatch(/^00\s+00000/);
+    expect(await medir()).toBe(40);
+    expect(await pagina.content()).not.toMatch(/85|98765/);
+  });
+
+  it('encuentra una zona aunque su selector dependa de algo ya enmascarado', async () => {
+    await pagina.setContent('<a href="/user/7"><b class="n">Ana</b> <i>Física</i></a>');
+    const anonimizacion = preparar([
+      { selector: 'a[href*="/user/"]', atributos: ['href'] },
+      { selector: 'a[href*="/user/"] .n', texto: true },
+      { selector: 'a[href*="/user/"] i', texto: true },
+    ]);
+    await anonimizacion.anonimizar(pagina);
+    expect(await pagina.locator('a').innerText()).toBe('Xxx Xxxxxx');
+    await pagina.locator('.n').evaluate((elemento) => (elemento.textContent = 'Ana'));
+    await anonimizacion.anonimizar(pagina);
+    expect(await pagina.locator('a').innerText()).toBe('Xxx Xxxxxx');
+  });
+
+  it('enmascara el «value» de botones y campos ocultos de una zona', async () => {
+    await pagina.setContent(`<div class="materia"><input type="button" value="Física II">
+      <input type="hidden" value="85"></div><input type="submit" value="Buscar">`);
+    await preparar([{ selector: '.materia', texto: true }]).anonimizar(pagina);
+    const valores = await pagina
+      .locator('input')
+      .evaluateAll((campos) => campos.map((campo) => campo.getAttribute('value')));
+    expect(valores).toEqual(['Xxxxxx XX', '00', 'Buscar']);
+  });
+
+  it('no cambia números en CSS, salvo en selectores y en url()', async () => {
+    await pagina.setContent(`<style>@media (min-width: 4821px) { p { color: red } }
+      #u4821, .x:hover { color: #4821ff; background: url(/f/4821.png) } p { z-index: 4821 }</style>
+      <p id="u4821" style="color: #4821ff; background: url('/f/4821')">4821</p><table width="4821"></table>`);
+    await preparar([], [], { curso: '4821' }).anonimizar(pagina);
+    const html = await pagina.content();
+    expect(html).toContain('(min-width: 4821px)');
+    expect(html).toContain('#u0000, .x:hover { color: #4821ff; background: url(/f/0000.png) }');
+    expect(html).toContain('z-index: 4821');
+    expect(html).toContain(`id="u0000" style="color: #4821ff; background: url('/f/0000')">0000<`);
+    expect(html).toContain('width="4821"');
+  });
+
+  it('no pierde documentos cuyo enlace está en una zona', async () => {
+    await pagina.setContent(`<div class="d"><a href="${ORIGEN}/notas/informe-1.pdf?a=1">Uno</a>
+      <a href="${ORIGEN}/notas/informe-2.pdf">Dos</a><a href="${ORIGEN}/notas/informe-2.pdf">Dos</a></div>`);
+    const anonimizacion = preparar([{ selector: '.d a', texto: true, atributos: ['href'] }]);
+    const documentos = await detectarDocumentos(pagina, () => anonimizacion.anonimizar(pagina));
+    const enmascarado = { texto: 'Xxx', direccion: `${ORIGEN}/xxxxx/xxxxxxx-0.pdf` };
+    expect(documentos).toEqual([enmascarado, enmascarado]);
+  });
+
+  it('no toma por un nombre nuevo el que quedó enmascarado en parte', async () => {
+    await pagina.setContent('<h1><span>Ana</span> <span>de la Peña</span></h1>');
+    const anonimizacion = preparar([], [{ dato: 'nombre', selector: 'h1' }]);
+    await anonimizacion.leerValores(pagina, 'P1-01');
+    const buscados = anonimizacion.valoresBuscados();
+    await anonimizacion.anonimizar(pagina);
+    expect(await pagina.locator('h1').innerText()).toBe('Xxx de la Xxxx');
+    await anonimizacion.leerValores(pagina, 'P1-02');
+    expect(anonimizacion.valoresBuscados()).toEqual(buscados);
+  });
+
+  it('omite con un aviso un marco que nunca recibió su documento', async () => {
+    const servidor = createServer(() => {});
+    await new Promise<void>((listo) => {
+      servidor.listen(0, '127.0.0.1', listo);
+    });
+    try {
+      const contexto = await navegador.newContext();
+      const conMarco = await contexto.newPage();
+      const { port } = servidor.address() as AddressInfo;
+      await conMarco.setContent(`<p>98765</p><iframe src="http://127.0.0.1:${port}/"></iframe>`, {
+        waitUntil: 'commit',
+      });
+      const avisos: string[] = [];
+      const anonimizacion = prepararAnonimizacion(
+        { portal: 'ecampus', zonas: [] },
+        { curso: '98765' },
+        (aviso) => avisos.push(aviso),
+      );
+      await anonimizacion.anonimizar(conMarco);
+      await anonimizacion.anonimizar(conMarco);
+      expect(await conMarco.locator('p').innerText()).toBe('00000');
+      expect(avisos).toEqual(['se omitió un marco que no llegó a cargar su contenido']);
+      await contexto.close();
+    } finally {
+      servidor.closeAllConnections();
+      servidor.close();
+    }
   });
 
   it('informa solo las zonas que no coincidieron en ninguna captura', async () => {

@@ -1,5 +1,5 @@
-import type { Page } from 'playwright';
-import { anonimizarCaptura } from './captura.ts';
+import type { Frame, Page } from 'playwright';
+import { anonimizarCaptura, type ExpresionBuscada } from './captura.ts';
 import { conLimite } from './recorrido.ts';
 import type { Credenciales } from './sesion.ts';
 import type { AnonimizacionDeclarada, DatoDeSesion, OrigenDelValor } from './tipos.ts';
@@ -19,22 +19,29 @@ const VARIANTES_DE_LETRA: Record<string, string> = {
   u: 'uúùûü',
   y: 'yýÿ',
 };
-const LETRA_CODIFICADA = String.raw`%C3%[\dA-F]{2}|\\u00[\dA-F]{2}`;
-const TRAS_UN_CODIGO = String.raw`(?<=%[\dA-Fa-f]{2})|(?<=\\u[\dA-Fa-f]{4})|(?<=\\[bfnrt])`;
+const LETRA_CODIFICADA = [
+  String.raw`%C3%[\dA-F]{2}`,
+  String.raw`%[C-F][\dA-F]`,
+  String.raw`\\u00[\dA-F]{2}`,
+  String.raw`\\x[C-F][\dA-F]`,
+  '&[a-z]{1,2}(?:acute|grave|circ|uml|tilde|ring|cedil|slash);',
+  String.raw`&#(?:19[2-9]|2[0-4]\d|25[0-5]);`,
+  String.raw`&#x[C-F][\dA-F];`,
+].join('|');
+const TRAS_UN_CODIGO = String.raw`(?<=%[\dA-Fa-f]{2})|(?<=\\u[\dA-Fa-f]{4})|(?<=\\x[\dA-Fa-f]{2})|(?<=\\[bfnrt])`;
 const INICIO_DE_NUMERO = String.raw`(?:(?<!\d)|${TRAS_UN_CODIGO})`;
 const FIN_DE_NUMERO = String.raw`(?!\d)`;
 const INICIO_DE_PALABRA = String.raw`(?:(?<![\p{L}\p{M}\p{N}])|${TRAS_UN_CODIGO})`;
 const FIN_DE_PALABRA = String.raw`(?![\p{L}\p{M}\p{N}])`;
-const ENTRE_PALABRAS = String.raw`(?:[\s,.+_-]|%20|%2C|&nbsp;|\\u0020|\\[nrt])+`;
+const ENTRE_PALABRAS = String.raw`(?:[\s,.+_-]|%20|%2C|%A0|%C2%A0|&nbsp;|&#(?:32|160|x20|xA0);|\\u00[2A]0|\\x[2A]0|\\[nrt])+`;
 const ENTRE_MILES = String.raw`(?:[.,\s]|%20|%2C|&nbsp;)?`;
 const ATRIBUTOS_NO_ENMASCARABLES = ['id', 'src', 'srcset'];
 const CAMPOS_DE_ORIGEN = ['selector', 'variable', 'almacenamiento'] as const;
 
 export type DatoPersonal = DatoDeSesion | 'usuario' | 'contrasena' | 'curso' | 'parteDelNombre';
 
-export interface ValorBuscado {
+export interface ValorBuscado extends ExpresionBuscada {
   dato: DatoPersonal;
-  expresion: RegExp;
   detiene: boolean;
 }
 
@@ -49,6 +56,7 @@ export interface AnonimizacionDelPortal {
   limpiarDireccion: (pagina: Page) => Promise<DireccionLimpia>;
   valoresBuscados: () => ValorBuscado[];
   zonasSinCoincidencias: () => string[];
+  zonasSinImagenes: () => string[];
 }
 
 export interface ValoresConocidos {
@@ -82,15 +90,18 @@ export function validarAnonimizacion({ portal, zonas, valores }: AnonimizacionDe
 export function prepararAnonimizacion(
   declarada: AnonimizacionDeclarada | undefined,
   { credenciales, curso }: ValoresConocidos,
+  avisar: (mensaje: string) => void = () => {},
 ): AnonimizacionDelPortal {
   if (!declarada) return SIN_ANONIMIZAR;
   const { portal, zonas, valores = [] } = declarada;
-  const coincidencias = zonas.map(() => 0);
+  const coincidencias = zonas.map(() => ({ elementos: 0, imagenes: 0 }));
+  const marcosAvisados = new WeakSet<Frame>();
   const conocidos = new Map<DatoPersonal, Set<string>>();
   let buscados: ValorBuscado[] = [];
 
   const agregar = (dato: DatoPersonal, valor: string | undefined) => {
     if (!valor?.trim() || enmascarar(valor) === valor) return;
+    if (dato === 'nombre' && quedoEnmascaradoEnParte(valor)) return;
     const delDato = conocidos.get(dato) ?? new Set();
     if (delDato.has(valor)) return;
     conocidos.set(dato, delDato.add(valor));
@@ -125,15 +136,32 @@ export function prepararAnonimizacion(
     },
 
     async anonimizar(pagina) {
-      const expresiones = buscados.map(({ expresion }) => expresion);
-      const cantidades = await anonimizarCaptura(pagina, { zonas, expresiones });
-      for (const [zona, cantidad] of cantidades.entries()) coincidencias[zona]! += cantidad;
+      const expresiones = buscados.map(({ expresion, esNumero }) => ({ expresion, esNumero }));
+      const { porZona, marcosOmitidos } = await anonimizarCaptura(pagina, { zonas, expresiones });
+      for (const [zona, { elementos, imagenes }] of porZona.entries()) {
+        coincidencias[zona]!.elementos += elementos;
+        coincidencias[zona]!.imagenes += imagenes;
+      }
+      for (const marco of marcosOmitidos) {
+        if (marcosAvisados.has(marco)) continue;
+        marcosAvisados.add(marco);
+        avisar('se omitió un marco que no llegó a cargar su contenido');
+      }
     },
 
     limpiarDireccion: (pagina) => limpiarDireccion(pagina, buscados),
     valoresBuscados: () => buscados,
     zonasSinCoincidencias: () =>
-      zonas.filter((_, zona) => coincidencias[zona] === 0).map(({ selector }) => selector),
+      zonas
+        .filter((_, zona) => coincidencias[zona]!.elementos === 0)
+        .map(({ selector }) => selector),
+    zonasSinImagenes: () =>
+      zonas
+        .filter(({ imagen }, zona) => {
+          const { elementos, imagenes } = coincidencias[zona]!;
+          return imagen && elementos > 0 && imagenes === 0;
+        })
+        .map(({ selector }) => selector),
   };
 }
 
@@ -143,6 +171,7 @@ const SIN_ANONIMIZAR: AnonimizacionDelPortal = {
   limpiarDireccion: async (pagina) => ({ direccion: pagina.url(), restaurar: async () => {} }),
   valoresBuscados: () => [],
   zonasSinCoincidencias: () => [],
+  zonasSinImagenes: () => [],
 };
 
 export const NOMBRES_DE_DATOS: Record<DatoPersonal, string> = {
@@ -159,10 +188,13 @@ export const NOMBRES_DE_DATOS: Record<DatoPersonal, string> = {
 
 export function enmascarar(texto: string): string {
   return texto.replace(
-    /%[\dA-Fa-f]{2}|\\u[\dA-Fa-f]{4}|[\p{L}\p{M}\p{N}]/gu,
+    /&(?:nbsp|amp|quot|lt|gt|apos);|&(?:[a-z]{1,2}(?:acute|grave|circ|uml|tilde|ring|cedil|slash)|#\d+|#x[\da-f]+);|%[\da-f]{2}|\\u[\da-f]{4}|\\x[\da-f]{2}|[\p{L}\p{M}\p{N}]/giu,
     (parte: string): string => {
+      if (/^&(?:nbsp|amp|quot|lt|gt|apos);$/i.test(parte)) return parte;
+      if (parte.startsWith('&')) return '&#120;';
       if (parte.startsWith('%')) return '%30';
-      if (parte.startsWith('\\')) return '\\u0078';
+      if (parte.startsWith('\\u')) return '\\u0078';
+      if (parte.startsWith('\\x')) return '\\x78';
       const caracter = /\p{N}/u.test(parte) ? '0' : /\p{Lu}/u.test(parte) ? 'X' : 'x';
       return caracter.repeat(parte.length);
     },
@@ -171,18 +203,27 @@ export function enmascarar(texto: string): string {
 
 export function prepararBusqueda(dato: DatoPersonal, valor: string): ValorBuscado[] {
   if (dato === 'nombre') return prepararNombre(valor);
-  return [{ dato, expresion: prepararExpresion(dato, valor), detiene: true }];
+  const esSecreto = dato === 'contrasena' || dato === 'claveDeSesion';
+  const numero = esSecreto ? valor : valor.replace(/[.,\s]/g, '');
+  const esNumero = /^\d+$/.test(numero);
+  const expresion = esNumero
+    ? prepararNumero(numero, numero !== valor || (!esSecreto && tieneMiles(numero)))
+    : prepararTexto(valor, esSecreto);
+  return [{ dato, expresion, esNumero, detiene: true }];
 }
 
-function prepararExpresion(dato: DatoPersonal, valor: string): RegExp {
-  const esSecreto = dato === 'contrasena' || dato === 'claveDeSesion';
-  if (/^\d+$/.test(valor)) {
-    const cifras =
-      esSecreto || valor.length < CIFRAS_CON_SEPARADOR_DE_MILES
-        ? valor
-        : valor.replace(/\B(?=(?:\d{3})+$)/g, () => ENTRE_MILES);
-    return new RegExp(INICIO_DE_NUMERO + cifras + FIN_DE_NUMERO, 'gu');
-  }
+function tieneMiles(numero: string): boolean {
+  return numero.length >= CIFRAS_CON_SEPARADOR_DE_MILES;
+}
+
+function prepararNumero(numero: string, admiteSeparadores: boolean): RegExp {
+  const cifras = admiteSeparadores
+    ? numero.replace(/\B(?=(?:\d{3})+$)/g, () => ENTRE_MILES)
+    : numero;
+  return new RegExp(INICIO_DE_NUMERO + cifras + FIN_DE_NUMERO, 'gu');
+}
+
+function prepararTexto(valor: string, esSecreto: boolean): RegExp {
   const formas = reunirFormas(valor).map(escapar).join('|');
   return esSecreto
     ? new RegExp(formas, 'gu')
@@ -190,24 +231,36 @@ function prepararExpresion(dato: DatoPersonal, valor: string): RegExp {
 }
 
 function prepararNombre(nombre: string): ValorBuscado[] {
-  const palabras = nombre.split(/[\s,-]+/).filter((palabra) => /\p{L}/u.test(palabra));
+  const palabras = separarPalabras(nombre);
   const ordenes = palabras.map((_, corte) =>
     [...palabras.slice(corte), ...palabras.slice(0, corte)].map(patronDePalabra),
   );
   const completo = ordenes.map((orden) => orden.join(ENTRE_PALABRAS)).join('|');
-  const partes = new Set(
-    palabras
-      .map(quitarTildes)
-      .filter((parte) => parte.length >= LARGO_MINIMO_DE_PARTE && !PARTICULAS.includes(parte)),
-  );
+  const partes = new Set(palabras.map(quitarTildes).filter(esParteDelNombre));
   return [
-    { dato: 'nombre', expresion: comoPalabra(completo), detiene: true },
+    { dato: 'nombre', expresion: comoPalabra(completo), esNumero: false, detiene: true },
     ...[...partes].map((parte) => ({
       dato: 'parteDelNombre' as const,
       expresion: comoPalabra(patronDePalabra(parte)),
+      esNumero: false,
       detiene: false,
     })),
   ];
+}
+
+function separarPalabras(nombre: string): string[] {
+  return nombre.split(/[\s,-]+/).filter((palabra) => /\p{L}/u.test(palabra));
+}
+
+function esParteDelNombre(palabra: string): boolean {
+  return palabra.length >= LARGO_MINIMO_DE_PARTE && !PARTICULAS.includes(palabra);
+}
+
+function quedoEnmascaradoEnParte(nombre: string): boolean {
+  const partes = separarPalabras(nombre).filter((palabra) =>
+    esParteDelNombre(quitarTildes(palabra)),
+  );
+  return partes.length > 0 && partes.every((parte) => enmascarar(parte) === parte);
 }
 
 function comoPalabra(patron: string): RegExp {

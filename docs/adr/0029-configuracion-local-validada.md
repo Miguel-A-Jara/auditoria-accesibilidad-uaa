@@ -1,6 +1,6 @@
 # 0029. Las credenciales y el curso vienen de una configuración local validada, y ningún mensaje los muestra
 
-- **Estado:** aceptada
+- **Estado:** aceptada. El [ADR 0030](0030-zonas-y-valores-de-la-sesion.md) exige `UAA_CURSO_ID` siempre que haya flujos con sesión
 - **Fecha:** 2026-12-26
 - **Origen:** decisión 5 del autor para T-08.
 

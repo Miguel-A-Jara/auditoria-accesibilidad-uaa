@@ -17,6 +17,7 @@ import {
   abrirPortalFalso,
   CREDENCIALES,
   CURSO,
+  declararAnonimizacion,
   declararFlujos,
   declararSesion,
   type PortalFalso,
@@ -25,12 +26,17 @@ import {
 const ORIGEN = 'http://127.0.0.1:1';
 const { publico, inicio, notas } = declararFlujos(ORIGEN);
 const sesion = declararSesion(ORIGEN);
+const anonimizacion = declararAnonimizacion();
 
 describe('agruparPorPortal', () => {
   it('ordena los portales y, en cada uno, lo público, el inicio de sesión y el resto', () => {
     const institucional: Flujo = { ...publico, codigo: 'P9', portal: 'sitio-institucional' };
     const decimo: Flujo = { ...notas, codigo: 'P10' };
-    const grupos = agruparPorPortal([decimo, notas, inicio, publico, institucional], [sesion]);
+    const grupos = agruparPorPortal(
+      [decimo, notas, inicio, publico, institucional],
+      [sesion],
+      [anonimizacion],
+    );
     expect(
       grupos.map(({ portal, flujos }) => [portal, flujos.map(({ codigo }) => codigo)]),
     ).toEqual([
@@ -46,6 +52,7 @@ describe('agruparPorPortal', () => {
     const [grupo] = agruparPorPortal(
       [{ ...notas, controlesProhibidos: ['Pagar'] }, inicio],
       [delPortal],
+      [anonimizacion],
     );
     expect(grupo!.flujos.map((flujo) => flujo.controlesProhibidos)).toEqual([
       [{ selector: '#salir' }],
@@ -60,7 +67,9 @@ describe('agruparPorPortal', () => {
         },
       ],
     };
-    expect(() => agruparPorPortal([conClic], [delPortal])).toThrow('está prohibido');
+    expect(() => agruparPorPortal([conClic], [delPortal], [anonimizacion])).toThrow(
+      'está prohibido',
+    );
   });
 
   it('no exige la sesión si solo hay flujos públicos', () => {
@@ -82,7 +91,16 @@ describe('agruparPorPortal', () => {
       '«Acceder» está prohibido',
     ],
   ])('falla antes de abrir el navegador si %s', (_caso, flujos, sesiones, mensaje) => {
-    expect(() => agruparPorPortal(flujos, sesiones)).toThrow(mensaje);
+    expect(() => agruparPorPortal(flujos, sesiones, [anonimizacion])).toThrow(mensaje);
+  });
+
+  it('exige declarar de dónde se leen los datos personales si hay flujos con sesión', () => {
+    const { valores: _, ...sinValores } = anonimizacion;
+    for (const anonimizaciones of [[], [sinValores], [{ ...anonimizacion, valores: [] }]]) {
+      expect(() => agruparPorPortal([notas], [sesion], anonimizaciones)).toThrow(
+        'no declara en flujos/ de dónde se leen los datos personales',
+      );
+    }
   });
 });
 
@@ -145,7 +163,11 @@ describe('recorrerPortal con un portal falso', () => {
   });
 
   const agrupar = (elegidos: Flujo[], cambios: Partial<SesionDeclarada> = {}) =>
-    agruparPorPortal(elegidos, [{ ...declararSesion(portal.origen), ...cambios }])[0]!;
+    agruparPorPortal(
+      elegidos,
+      [{ ...declararSesion(portal.origen), ...cambios }],
+      [anonimizacion],
+    )[0]!;
 
   const crearOpciones = (cambios: Partial<OpcionesDelPortal> = {}): OpcionesDelPortal => ({
     contexto: {},

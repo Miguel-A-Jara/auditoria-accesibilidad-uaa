@@ -8,7 +8,7 @@ Un ADR aceptado no se reescribe. Si una decisión cambia, se escribe un ADR nuev
 |---|---|---|
 | [0001](0001-chromium-completo.md) | Auditar con el Chromium completo de Playwright | Aceptada; 0014 reemplaza cómo se fija la ubicación |
 | [0002](0002-registrar-ejecucion-al-empezar.md) | Registrar la ejecución al empezar y al terminar | Aceptada |
-| [0003](0003-sin-parametros-en-direcciones.md) | No guardar parámetros en el campo `direccion` de `estado.json` | Aceptada; 0024 decide cómo anonimizar `axe-crudo.json` |
+| [0003](0003-sin-parametros-en-direcciones.md) | No guardar parámetros en el campo `direccion` de `estado.json` | Aceptada; 0024 y 0030 deciden cómo anonimizar `axe-crudo.json` |
 | [0004](0004-dos-capas-para-datos-y-secretos.md) | Dos capas para que los datos de los portales y los secretos no entren al repositorio | Aceptada; 0028 elimina `sesiones/` y 0029 exceptúa `.env.example` |
 | [0005](0005-error-http-aborta-el-paso.md) | Un paso con respuesta HTTP de error no se audita | Aceptada |
 | [0006](0006-recorrido-generador-con-pausa.md) | El recorrido es un generador con pausa entre pasos | Aceptada |
@@ -25,13 +25,15 @@ Un ADR aceptado no se reescribe. Si una decisión cambia, se escribe un ADR nuev
 | [0017](0017-afiches-y-zonas-excluidas.md) | Los afiches se auditan aparte y la página excluye las zonas de sus componentes | Aceptada; 0022 reemplaza lo que se excluye de un carrusel |
 | [0018](0018-documentos-descargables.md) | Los documentos descargables se registran sin pedirlos | Aceptada |
 | [0019](0019-clic-por-nombre-y-controles-prohibidos.md) | El clic busca por rol y nombre exacto y respeta una lista de controles prohibidos | Aceptada; 0025 agrega formas de señalar un control y 0027 reemplaza la comprobación de los prohibidos |
-| [0020](0020-pagina-antes-imagen-despues.md) | La página se guarda justo antes de auditarla y la imagen, después | Aceptada |
+| [0020](0020-pagina-antes-imagen-despues.md) | La página se guarda justo antes de auditarla y la imagen, después | Aceptada; 0031 descarta el HTML si la auditoría falla |
 | [0021](0021-tema-de-color-claro.md) | Auditar con el tema de color claro | Aceptada |
 | [0022](0022-controles-del-carrusel-con-la-pagina.md) | Los controles del carrusel se auditan una sola vez, con la página | Aceptada |
 | [0023](0023-espera-adicional-del-sitio-institucional.md) | T1 y T2 esperan un tiempo fijo por el chat flotante y por la transición de la ventana | Aceptada |
-| [0024](0024-anonimizar-en-el-navegador.md) | La anonimización se hace en el navegador, antes de auditar y de capturar | Aceptada, sin implementar (T-08) |
+| [0024](0024-anonimizar-en-el-navegador.md) | La anonimización se hace en el navegador, antes de auditar y de capturar | Aceptada; la implementa 0030 |
 | [0025](0025-tres-formas-de-senalar-un-control.md) | Un control se señala por nombre exacto, por patrón anclado o por selector y posición | Aceptada |
 | [0026](0026-acciones-sin-auditar.md) | Las acciones que no producen un estado se declaran como acciones sin auditar | Aceptada |
 | [0027](0027-prohibidos-sobre-el-elemento-real.md) | Los controles prohibidos se comprueban sobre el elemento real, justo antes de cada clic | Aceptada; 0028 la extiende al inicio y al cierre de sesión |
 | [0028](0028-sesion-por-portal-sin-guardarla.md) | La herramienta inicia y cierra la sesión de cada portal, una vez por ejecución y sin guardarla | Aceptada |
-| [0029](0029-configuracion-local-validada.md) | Las credenciales y el curso vienen de una configuración local validada, y ningún mensaje los muestra | Aceptada |
+| [0029](0029-configuracion-local-validada.md) | Las credenciales y el curso vienen de una configuración local validada, y ningún mensaje los muestra | Aceptada; 0030 exige `UAA_CURSO_ID` siempre que haya sesión |
+| [0030](0030-zonas-y-valores-de-la-sesion.md) | La anonimización combina zonas declaradas por portal y valores leídos de la sesión | Aceptada |
+| [0031](0031-verificar-cada-estado-guardado.md) | Cada estado guardado se verifica, y no se conserva si contiene un dato de la sesión | Aceptada |

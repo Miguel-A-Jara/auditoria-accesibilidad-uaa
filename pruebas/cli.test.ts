@@ -3,13 +3,15 @@ import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'n
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
-import type { Ejecucion, EstadoCapturado, Flujo } from '../src/tipos.ts';
+import type { AnonimizacionDeclarada, Ejecucion, EstadoCapturado, Flujo } from '../src/tipos.ts';
 import {
   abrirPortalFalso,
   CREDENCIALES,
   CURSO,
+  declararAnonimizacion,
   declararFlujos,
   declararSesion,
+  PERSONA,
   type PortalFalso,
 } from './portal-falso.ts';
 
@@ -37,9 +39,13 @@ afterEach(async () => {
   await rm(copia, { recursive: true });
 });
 
-async function declarar(flujos: Flujo[]): Promise<void> {
+async function declarar(
+  flujos: Flujo[],
+  anonimizacion: AnonimizacionDeclarada = declararAnonimizacion(),
+): Promise<void> {
   const contenido = `export const flujos = ${JSON.stringify(flujos)};
-export const sesion = ${JSON.stringify(declararSesion(portal.origen))};\n`;
+export const sesion = ${JSON.stringify(declararSesion(portal.origen))};
+export const anonimizacion = ${JSON.stringify(anonimizacion)};\n`;
   await writeFile(join(copia, 'flujos/ecampus.ts'), contenido);
 }
 
@@ -68,26 +74,30 @@ async function leerEjecuciones(): Promise<string[]> {
   return readdir(join(copia, 'resultados')).catch(() => []);
 }
 
-async function exigirSinContrasena(salida: string): Promise<void> {
-  expect(salida).not.toContain(CREDENCIALES.contrasena);
-  const archivos = await readdir(join(copia, 'resultados'), {
-    recursive: true,
-    withFileTypes: true,
-  }).catch(() => []);
+async function exigirSinDatosPersonales(salida: string): Promise<void> {
+  const datos = [
+    ...Object.values(CREDENCIALES),
+    ...Object.values(PERSONA),
+    'Apellido-Falso',
+    CURSO,
+  ];
+  const carpeta = join(copia, 'resultados');
+  const archivos = await readdir(carpeta, { recursive: true, withFileTypes: true }).catch(() => []);
+  for (const dato of datos) expect(salida).not.toContain(dato);
   for (const archivo of archivos.filter((entrada) => entrada.isFile())) {
     const contenido = await readFile(join(archivo.parentPath, archivo.name));
-    expect(contenido.includes(CREDENCIALES.contrasena), archivo.name).toBe(false);
+    for (const dato of datos) expect(contenido.includes(dato), archivo.name).toBe(false);
   }
 }
 
 describe('auditar', { timeout: 30_000 }, () => {
-  it('recorre un portal completo con una sola sesión y no guarda ni muestra la contraseña', async () => {
+  it('recorre un portal completo con una sola sesión y no guarda ni muestra datos personales', async () => {
     await writeFile(join(copia, '.env'), VARIABLES);
     const { codigo, salida } = await ejecutar('auditar', '--portal', 'ecampus');
     expect(codigo, salida).toBe(0);
-    await exigirSinContrasena(salida);
-    expect(salida).not.toContain(CREDENCIALES.usuario);
-    expect(salida).not.toContain(CURSO);
+    await exigirSinDatosPersonales(salida);
+    expect(salida).toContain('la zona «.cuota» del portal «ecampus» no coincidió en ningún paso');
+    expect(salida).not.toContain('la zona «.perfil»');
 
     const [id] = await leerEjecuciones();
     const ejecucion = await leerJson<Ejecucion>(id!, 'ejecucion.json');
@@ -116,7 +126,7 @@ describe('auditar', { timeout: 30_000 }, () => {
     const { codigo, salida } = await ejecutar('auditar', '--flujo', 'P4');
     expect(codigo).toBe(1);
     expect(salida).toContain('la sesión del portal «ecampus» caducó en el paso P4-04');
-    await exigirSinContrasena(salida);
+    await exigirSinDatosPersonales(salida);
     const [id] = await leerEjecuciones();
     expect(await readdir(join(copia, 'resultados', id!, 'P4'))).toEqual([
       'P4-01',
@@ -146,6 +156,48 @@ describe('auditar', { timeout: 30_000 }, () => {
     expect(await readdir(join(copia, 'resultados', id!, 'P5')).catch(() => [])).toEqual([]);
   });
 
+  it('falla y no conserva el estado si un dato de la sesión reaparece después de anonimizar', async () => {
+    await writeFile(join(copia, '.env'), VARIABLES);
+    portal.mostrarEnLasNotas(`<p id="terco">${PERSONA.identificador}</p><script>
+      new MutationObserver(() => {
+        if (terco.textContent !== '${PERSONA.identificador}') terco.textContent = ${PERSONA.identificador};
+      }).observe(terco, { childList: true, characterData: true, subtree: true });
+    </script>`);
+    const { codigo, salida } = await ejecutar('auditar', '--flujo', 'P5');
+    expect(codigo).toBe(1);
+    expect(salida).toContain('quedaron datos de la sesión sin anonimizar');
+    expect(salida).toContain('identificador de usuario en pagina.html');
+    await exigirSinDatosPersonales(salida);
+    const [id] = await leerEjecuciones();
+    expect(await readdir(join(copia, 'resultados', id!, 'P5'))).toEqual([]);
+    expect((await leerJson<Ejecucion>(id!, 'ejecucion.json')).finalizadaEn).toBeNull();
+    expect(portal.sesiones.size).toBe(0);
+  });
+
+  it('exige el curso si hay sesión, aunque ningún flujo elegido lo use', async () => {
+    const [usuario, contrasena] = VARIABLES.split('\n');
+    await writeFile(join(copia, '.env'), `${usuario}\n${contrasena}\n`);
+    const { codigo, salida } = await ejecutar('auditar', '--flujo', 'P5');
+    expect(codigo).toBe(1);
+    expect(salida).toContain('faltan variables en el archivo .env: UAA_CURSO_ID');
+    expect(portal.pedidos).toEqual([]);
+  });
+
+  it('no captura nada si no puede leer un dato declarado', async () => {
+    await writeFile(join(copia, '.env'), VARIABLES);
+    const { notas } = declararFlujos(portal.origen);
+    await declarar([notas], {
+      ...declararAnonimizacion(),
+      valores: [{ dato: 'documento', almacenamiento: 'nro_documento' }],
+    });
+    const { codigo, salida } = await ejecutar('auditar', '--flujo', 'P5');
+    expect(codigo).toBe(1);
+    expect(salida).toContain('no se pudo leer el dato «documento» del portal «ecampus»');
+    const [id] = await leerEjecuciones();
+    expect(await readdir(join(copia, 'resultados', id!))).toEqual(['ejecucion.json']);
+    expect(portal.sesiones.size).toBe(0);
+  });
+
   it('oculta el curso en un error de navegación y cierra la sesión', async () => {
     await writeFile(join(copia, '.env'), VARIABLES);
     const { inicio } = declararFlujos(portal.origen);
@@ -164,6 +216,7 @@ describe('auditar', { timeout: 30_000 }, () => {
     notas.pasos.push({
       id: 'P5-02',
       descripcion: 'Control ambiguo',
+      accionesSinAuditar: [{ tipo: 'navegar', direccion: `${portal.origen}/notas` }],
       accion: { tipo: 'clic', rol: 'link', patron: 'Alumno.*' },
       esperar: { selector: '#notas' },
     });

@@ -1,12 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { Flujo, SesionDeclarada } from '../src/tipos.ts';
+import type { AnonimizacionDeclarada, Flujo, SesionDeclarada } from '../src/tipos.ts';
 
 export const CREDENCIALES = { usuario: 'alumno-falso', contrasena: 'clave falsa & "1"' };
 export const CURSO = '987654';
+export const PERSONA = {
+  nombre: 'Alumno Apellido-Falso',
+  identificador: '48213',
+  claveDeSesion: 'cLaVeFaLsA',
+};
 
-const ALUMNO = '<a href="#">Alumno Apellido-Falso</a>';
+const ALUMNO = `<a href="#">${PERSONA.nombre}</a>`;
+const PIE = `<a class="perfil" href="/perfil?id=${PERSONA.identificador}">${PERSONA.nombre}</a>
+  <footer><a href="/salir?clave=${PERSONA.claveDeSesion}">Cerrar sesión</a></footer>
+  <script>var M = { cfg: { userId: ${PERSONA.identificador}, sesskey: '${PERSONA.claveDeSesion}' } };</script>`;
 const FORMULARIO = `<form method="post" action="/entrar">
   <label>Usuario <input name="usuario"></label>
   <input type="password" name="contrasena" placeholder="Contraseña">
@@ -76,18 +84,17 @@ export async function abrirPortalFalso(): Promise<PortalFalso> {
       sesiones.delete(clave);
       return redirigir('/');
     }
-    const pie = '<footer><a href="/salir">Cerrar sesión</a></footer>';
     if (pathname === '/inicio') {
-      return mostrar(`<h1 id="inicio">Mis cursos</h1>${pie}${agregadoAlLlegar}`);
+      return mostrar(`<h1 id="inicio">Mis cursos</h1>${PIE}${agregadoAlLlegar}`);
     }
     if (pathname === '/curso' && searchParams.get('id') === CURSO) {
-      return mostrar(`<h1 id="curso">Curso</h1><img src="data:," width="9" height="9">${pie}`);
+      return mostrar(`<h1 id="curso">Curso</h1><img src="data:," width="9" height="9">${PIE}`);
     }
     if (pathname === '/sin-respuesta') return;
     if (pathname === '/notas') {
-      return mostrar(`<h1 id="notas">Notas</h1>${ALUMNO}${ALUMNO}${pie}${agregadoALasNotas}`);
+      return mostrar(`<h1 id="notas">Notas</h1>${ALUMNO}${ALUMNO}${PIE}${agregadoALasNotas}`);
     }
-    return mostrar(`<h1>Error</h1>${pie}`, 500);
+    return mostrar(`<h1>Error</h1>${PIE}`, 500);
   }
 
   await new Promise<void>((listo) => {
@@ -127,6 +134,21 @@ export function declararSesion(origen: string): SesionDeclarada {
       direccion: `${origen}/inicio`,
       llegada: '#portada',
     },
+  };
+}
+
+export function declararAnonimizacion(): AnonimizacionDeclarada {
+  return {
+    portal: 'ecampus',
+    zonas: [
+      { selector: '.perfil', texto: true },
+      { selector: '.cuota', texto: true },
+    ],
+    valores: [
+      { dato: 'nombre', selector: '.perfil' },
+      { dato: 'identificador', variable: 'M.cfg.userId' },
+      { dato: 'claveDeSesion', variable: 'M.cfg.sesskey' },
+    ],
   };
 }
 

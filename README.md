@@ -71,7 +71,7 @@ cp .env.example .env
 | `UAA_CONTRASENA` | Contraseña de los portales. Si tiene espacios, `#` o comillas, escríbela entre comillas simples. |
 | `UAA_CURSO_ID`   | Número de un curso de eCampus: el valor de `id` en la dirección de su página                     |
 
-Solo hacen falta las que usan los flujos elegidos; `T1` y `T2` no usan ninguna. Si falta alguna, la herramienta la pide antes de empezar, sin mostrar la contraseña. Si la terminal no es interactiva, termina con error ([ADR 0029](docs/adr/0029-configuracion-local-validada.md)).
+Los flujos con sesión necesitan las tres: el número del curso también se usa para anonimizar. `T1` y `T2` no usan ninguna. Si falta alguna, la herramienta la pide antes de empezar, sin mostrar la contraseña. Si la terminal no es interactiva, termina con error ([ADR 0029](docs/adr/0029-configuracion-local-validada.md)).
 
 Para comprobar las credenciales y el inicio y el cierre de sesión de un portal, sin auditar ni guardar nada:
 
@@ -109,6 +109,15 @@ Si `finalizadaEn` es nulo en `ejecucion.json`, la ejecución no terminó.
 
 La carpeta `resultados/` está fuera del control de versiones.
 
+### Datos personales
+
+En los portales que declaran su anonimización, los datos personales se reemplazan en el navegador antes de guardar, auditar y tomar la imagen ([ADR 0030](docs/adr/0030-zonas-y-valores-de-la-sesion.md)). Después, la herramienta revisa los archivos de cada estado ([ADR 0031](docs/adr/0031-verificar-cada-estado-guardado.md)):
+
+- Si queda un valor de la sesión, borra ese estado y termina con error.
+- Si encuentra un correo, un número largo, un monto o una parte del nombre, avisa dónde está, sin mostrarlo. Esos avisos se revisan a mano.
+
+Las imágenes no se pueden revisar así: míralas antes de publicar un resultado.
+
 ## Desarrollo
 
 ```bash
@@ -128,7 +137,7 @@ Los flujos se declaran como datos en `flujos/`; agregar uno no requiere cambiar 
 - `accionesSinAuditar`, acciones previas que no producen una captura ([ADR 0026](docs/adr/0026-acciones-sin-auditar.md)).
 - `controlesProhibidos`, los controles que la herramienta se niega a accionar, por nombre exacto, patrón o selector. También se pueden declarar para todo el flujo ([ADR 0027](docs/adr/0027-prohibidos-sobre-el-elemento-real.md)).
 
-Cada archivo de `flujos/` corresponde a un portal. Además de `flujos`, puede exportar `sesion`: el formulario, la señal de sesión perdida y el control de cierre. En una dirección, `{curso}` se reemplaza por `UAA_CURSO_ID` al navegar.
+Cada archivo de `flujos/` corresponde a un portal. Además de `flujos`, puede exportar `sesion`, con el formulario, la señal de sesión perdida y el control de cierre, y `anonimizacion`, con las zonas que muestran datos personales y de dónde se leen los valores de la sesión. Un control que está dentro de una zona se declara por selector. En una dirección, `{curso}` se reemplaza por `UAA_CURSO_ID` al navegar.
 
 Un clic señala su control por rol y nombre exacto. Si el nombre varía, usa un patrón; si no hay nombre o se repite, un selector y una posición, con el motivo ([ADR 0025](docs/adr/0025-tres-formas-de-senalar-un-control.md)).
 

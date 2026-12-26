@@ -37,3 +37,4 @@ Un ADR aceptado no se reescribe. Si una decisión cambia, se escribe un ADR nuev
 | [0029](0029-configuracion-local-validada.md) | Las credenciales y el curso vienen de una configuración local validada, y ningún mensaje los muestra | Aceptada; 0030 exige `UAA_CURSO_ID` siempre que haya sesión |
 | [0030](0030-zonas-y-valores-de-la-sesion.md) | La anonimización combina zonas declaradas por portal y valores leídos de la sesión | Aceptada |
 | [0031](0031-verificar-cada-estado-guardado.md) | Cada estado guardado se verifica, y no se conserva si contiene un dato de la sesión | Aceptada |
+| [0032](0032-ajustes-de-ecampus.md) | Las zonas y la espera de eCampus se ajustan a lo que encontró la primera ejecución | Aceptada |

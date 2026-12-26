@@ -34,7 +34,7 @@ export interface EstadoCapturado {
   descripcion: string;
   direccion: string;
   requiereSesion: boolean;
-  accionesSinAuditar: Accion[];
+  accionesSinAuditar: AccionSinAuditar[];
   capturadoEn: string;
   archivos: {
     html: string;
@@ -87,7 +87,7 @@ export interface Flujo {
 export interface Paso {
   id: string;
   descripcion: string;
-  accionesSinAuditar?: Accion[];
+  accionesSinAuditar?: AccionSinAuditar[];
   accion: Accion;
   esperar: { selector: string; milisegundos?: number };
   componentes?: ComponenteDeclarado[];
@@ -95,10 +95,12 @@ export interface Paso {
   ultimoPermitido?: boolean;
 }
 
-export type Accion =
+export type AccionSinAuditar =
   | { tipo: 'navegar'; direccion: string }
   | ({ tipo: 'clic' } & Control)
   | { tipo: 'esperar'; selector: string };
+
+export type Accion = AccionSinAuditar | { tipo: 'iniciarSesion' };
 
 export type Rol = 'button' | 'link' | 'radio';
 
@@ -126,3 +128,21 @@ export interface AficheDeclarado {
   zona: string;
   cantidadPrevista?: number;
 }
+
+export interface SesionDeclarada {
+  portal: Portal;
+  inicio: {
+    direccion: string;
+    usuario: Campo;
+    contrasena: Campo;
+    enviar: Control;
+    llegada: string;
+  };
+  caducada: SenalDeCaducidad;
+  cierre: { control: Control; direccion?: string; llegada: string };
+  controlesProhibidos?: ControlProhibido[];
+}
+
+export type SenalDeCaducidad = { direccion: string } | { visible: string; ausente: string };
+
+export type Campo = { nombre: string } | { selector: string };

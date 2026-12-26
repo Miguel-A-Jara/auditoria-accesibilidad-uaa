@@ -2,6 +2,7 @@ import { setTimeout as pausar } from 'node:timers/promises';
 import type { ElementHandle, JSHandle, Locator, Page } from 'playwright';
 import type { Accion, CarruselDeclarado, Control, ControlProhibido, Flujo, Paso } from './tipos.ts';
 
+const MARCADOR_DE_CURSO = '{curso}';
 const INTENTOS_POR_DIAPOSITIVA = 5;
 const LIMITE_CAMBIO_DE_DIAPOSITIVA = 10_000;
 const INTERVALO_DE_CONSULTA = 50;
@@ -45,42 +46,79 @@ interface Vigilancia {
 
 type NombreProhibido = Exclude<ControlProhibido, { selector: string }>;
 
+export type PasoPreparado = Paso & Required<Pick<Paso, 'controlesProhibidos'>>;
+
+export interface SesionDelRecorrido {
+  iniciar: (controlesProhibidos: ControlProhibido[]) => Promise<void>;
+  exigirVigente: (paso: Paso) => Promise<void>;
+}
+
+export interface RecursosDelRecorrido {
+  curso?: string;
+  sesion?: SesionDelRecorrido;
+}
+
 export function validarFlujo(flujo: Flujo): void {
   for (const indice of flujo.pasos.keys()) {
     const paso = reunirProhibidos(flujo, indice);
     exigirSelectorDeRenderizado(paso);
     exigirPrefijosDistintos(paso);
-    for (const prohibido of paso.controlesProhibidos) exigirProhibidoBienDeclarado(paso, prohibido);
+    exigirMarcadoresConocidos(paso);
+    const origen = `el paso ${paso.id}`;
+    for (const prohibido of paso.controlesProhibidos) {
+      exigirProhibidoBienDeclarado(origen, prohibido);
+    }
     for (const control of controlesQueAcciona(paso)) {
-      exigirControlBienDeclarado(paso, control);
+      exigirControlBienDeclarado(origen, control);
       exigirControlPermitido(control, paso.controlesProhibidos);
     }
   }
+  exigirInicioDeSesionBienDeclarado(flujo);
+}
+
+export function iniciaSesion(flujo: Flujo): boolean {
+  return flujo.pasos.some(({ accion }) => accion.tipo === 'iniciarSesion');
+}
+
+export function usaCurso(flujo: Flujo): boolean {
+  return flujo.pasos.some((paso) =>
+    direccionesDe(paso).some((direccion) => direccion.includes(MARCADOR_DE_CURSO)),
+  );
 }
 
 export async function* recorrerFlujo(
   pagina: Page,
   flujo: Flujo,
   pausaMilisegundos: number,
-): AsyncGenerator<Paso> {
+  recursos: RecursosDelRecorrido = {},
+): AsyncGenerator<PasoPreparado> {
   validarFlujo(flujo);
   for (const indice of flujo.pasos.keys()) {
     const paso = reunirProhibidos(flujo, indice);
     if (indice > 0) await pausar(pausaMilisegundos);
-    await ejecutarPaso(pagina, paso, pausaMilisegundos);
+    try {
+      await ejecutarPaso(pagina, paso, pausaMilisegundos, recursos);
+    } finally {
+      await recursos.sesion?.exigirVigente(paso);
+    }
     yield paso;
     if (paso.ultimoPermitido) return;
   }
 }
 
-export async function ejecutarPaso(pagina: Page, paso: Paso, pausaMilisegundos = 0): Promise<void> {
+export async function ejecutarPaso(
+  pagina: Page,
+  paso: Paso,
+  pausaMilisegundos = 0,
+  recursos: RecursosDelRecorrido = {},
+): Promise<void> {
   const selectorDeRenderizado = exigirSelectorDeRenderizado(paso);
 
   for (const accion of paso.accionesSinAuditar ?? []) {
-    await realizarAccion(pagina, paso, accion);
+    await realizarAccion(pagina, paso, accion, recursos);
     await pausar(pausaMilisegundos);
   }
-  await realizarAccion(pagina, paso, paso.accion);
+  await realizarAccion(pagina, paso, paso.accion, recursos);
 
   await esperarVisible(pagina, selectorDeRenderizado);
   if (paso.esperar.milisegundos) await pausar(paso.esperar.milisegundos);
@@ -128,10 +166,16 @@ export function describirControl(control: Control): string {
   return `«${control.selector}» en la ${posicion}`;
 }
 
-async function realizarAccion(pagina: Page, paso: Paso, accion: Accion): Promise<void> {
+async function realizarAccion(
+  pagina: Page,
+  paso: Paso,
+  accion: Accion,
+  { curso, sesion }: RecursosDelRecorrido,
+): Promise<void> {
   switch (accion.tipo) {
     case 'navegar': {
-      const respuesta = await pagina.goto(accion.direccion, { waitUntil: 'load' });
+      const direccion = completarDireccion(paso, accion.direccion, curso);
+      const respuesta = await pagina.goto(direccion, { waitUntil: 'load' });
       if (respuesta && !respuesta.ok()) {
         throw new Error(`el paso ${paso.id} respondió con el código HTTP ${respuesta.status()}`);
       }
@@ -143,10 +187,21 @@ async function realizarAccion(pagina: Page, paso: Paso, accion: Accion): Promise
     case 'esperar':
       await esperarVisible(pagina, accion.selector);
       break;
+    case 'iniciarSesion':
+      if (!sesion)
+        throw new Error(`el paso ${paso.id} inicia sesión y no recibió las credenciales`);
+      await sesion.iniciar(paso.controlesProhibidos ?? []);
+      break;
   }
 }
 
-async function accionarControl(
+function completarDireccion(paso: Paso, direccion: string, curso: string | undefined): string {
+  if (!direccion.includes(MARCADOR_DE_CURSO)) return direccion;
+  if (!curso) throw new Error(`el paso ${paso.id} necesita el identificador del curso`);
+  return direccion.replaceAll(MARCADOR_DE_CURSO, encodeURIComponent(curso));
+}
+
+export async function accionarControl(
   pagina: Page,
   control: Control,
   controlesProhibidos: ControlProhibido[] = [],
@@ -185,7 +240,7 @@ async function fijarElemento(ubicado: Locator): Promise<ElementHandle<Element>> 
   }
 }
 
-function ubicarControl(ambito: Page | Locator, control: Control): Locator {
+export function ubicarControl(ambito: Page | Locator, control: Control): Locator {
   if ('nombre' in control) {
     return ambito.getByRole(control.rol, { name: control.nombre, exact: true });
   }
@@ -392,10 +447,13 @@ async function estaEnTransicion(diapositiva: Locator): Promise<boolean> {
   );
 }
 
-function reunirProhibidos(
-  flujo: Flujo,
-  indice: number,
-): Paso & Required<Pick<Paso, 'controlesProhibidos'>> {
+function direccionesDe(paso: Paso): string[] {
+  return [...(paso.accionesSinAuditar ?? []), paso.accion].flatMap((accion) =>
+    accion.tipo === 'navegar' ? [accion.direccion] : [],
+  );
+}
+
+export function reunirProhibidos(flujo: Flujo, indice: number): PasoPreparado {
   const paso = flujo.pasos[indice]!;
   return {
     ...paso,
@@ -417,13 +475,16 @@ function controlesQueAcciona(paso: Paso): Control[] {
   return [...clics, ...avances];
 }
 
-function exigirControlPermitido(control: Control, controlesProhibidos: ControlProhibido[]): void {
+export function exigirControlPermitido(
+  control: Control,
+  controlesProhibidos: ControlProhibido[],
+): void {
   if (controlesProhibidos.some((prohibido) => declaraLoMismo(control, prohibido))) {
     throw errorDeProhibido(control);
   }
 }
 
-function declaraLoMismo(control: Control, prohibido: ControlProhibido): boolean {
+export function declaraLoMismo(control: Control, prohibido: ControlProhibido): boolean {
   if (esPorSelector(prohibido)) {
     return 'selector' in control && control.selector.trim() === prohibido.selector.trim();
   }
@@ -461,33 +522,31 @@ function normalizarNombre(nombre: string): string {
   return nombre.trim().replace(/\s+/g, ' ');
 }
 
-function exigirControlBienDeclarado(paso: Paso, control: Control): void {
+export function exigirControlBienDeclarado(origen: string, control: Control): void {
   if (!tieneUnaSolaForma(control, FORMAS_DE_CONTROL)) {
     throw new Error(
-      `el paso ${paso.id} debe señalar cada control de una sola forma: rol y nombre, rol y patrón, o selector, posición y motivo`,
+      `${origen} debe señalar cada control de una sola forma: rol y nombre, rol y patrón, o selector, posición y motivo`,
     );
   }
-  if ('nombre' in control) return exigirTexto(paso, 'nombre', control.nombre);
-  if ('patron' in control) return exigirPatron(paso, control.patron);
-  exigirTexto(paso, 'selector', control.selector);
-  exigirTexto(paso, 'motivo', control.motivo);
+  if ('nombre' in control) return exigirTexto(origen, 'nombre', control.nombre);
+  if ('patron' in control) return exigirPatron(origen, control.patron);
+  exigirTexto(origen, 'selector', control.selector);
+  exigirTexto(origen, 'motivo', control.motivo);
   const { posicion } = control;
   if (posicion !== 'ultimo' && !(Number.isInteger(posicion) && posicion >= 1)) {
-    throw new Error(
-      `el paso ${paso.id} declara una posición que no es «ultimo» ni un entero desde 1`,
-    );
+    throw new Error(`${origen} declara una posición que no es «ultimo» ni un entero desde 1`);
   }
 }
 
-function exigirProhibidoBienDeclarado(paso: Paso, prohibido: ControlProhibido): void {
-  if (typeof prohibido === 'string') return exigirTexto(paso, 'nombre', prohibido);
+export function exigirProhibidoBienDeclarado(origen: string, prohibido: ControlProhibido): void {
+  if (typeof prohibido === 'string') return exigirTexto(origen, 'nombre', prohibido);
   if (!tieneUnaSolaForma(prohibido, FORMAS_DE_PROHIBIDO)) {
     throw new Error(
-      `el paso ${paso.id} debe declarar cada control prohibido de una sola forma: nombre, patrón o selector`,
+      `${origen} debe declarar cada control prohibido de una sola forma: nombre, patrón o selector`,
     );
   }
-  if ('patron' in prohibido) exigirPatron(paso, prohibido.patron);
-  else exigirTexto(paso, 'selector', prohibido.selector);
+  if ('patron' in prohibido) exigirPatron(origen, prohibido.patron);
+  else exigirTexto(origen, 'selector', prohibido.selector);
 }
 
 function tieneUnaSolaForma(declarado: object, formas: string[][]): boolean {
@@ -498,23 +557,42 @@ function tieneUnaSolaForma(declarado: object, formas: string[][]): boolean {
   return formas.some((forma) => forma.toSorted().join() === campos);
 }
 
-function exigirPatron(paso: Paso, patron: string): void {
-  exigirTexto(paso, 'patron', patron);
+function exigirPatron(origen: string, patron: string): void {
+  exigirTexto(origen, 'patron', patron);
   try {
     new RegExp(patron);
   } catch {
-    throw new Error(`el paso ${paso.id} declara un patrón que no es válido: «${patron}»`);
+    throw new Error(`${origen} declara un patrón que no es válido: «${patron}»`);
   }
 }
 
-function exigirTexto(paso: Paso, campo: string, texto: string): void {
-  if (!texto?.trim()) throw new Error(`el paso ${paso.id} declara un control con «${campo}» vacío`);
+export function exigirTexto(origen: string, campo: string, texto: string): void {
+  if (!texto?.trim()) throw new Error(`${origen} declara un control con «${campo}» vacío`);
 }
 
 function exigirPrefijosDistintos(paso: Paso): void {
   const prefijos = (paso.componentes ?? []).map((componente) => componente.prefijo);
   if (new Set(prefijos).size < prefijos.length) {
     throw new Error(`el paso ${paso.id} repite un prefijo de componente`);
+  }
+}
+
+function exigirMarcadoresConocidos(paso: Paso): void {
+  for (const direccion of direccionesDe(paso)) {
+    const [desconocido] = direccion.replaceAll(MARCADOR_DE_CURSO, '').match(/\{[^}]*\}/) ?? [];
+    if (desconocido) {
+      throw new Error(`el paso ${paso.id} usa el marcador «${desconocido}», que no existe`);
+    }
+  }
+}
+
+function exigirInicioDeSesionBienDeclarado(flujo: Flujo): void {
+  const inicios = flujo.pasos.filter(({ accion }) => accion.tipo === 'iniciarSesion');
+  if (inicios.length > 1) {
+    throw new Error(`el flujo ${flujo.codigo} inicia sesión en más de un paso`);
+  }
+  if (inicios.length === 1 && !flujo.requiereSesion) {
+    throw new Error(`el flujo ${flujo.codigo} inicia sesión y no declara «requiereSesion»`);
   }
 }
 

@@ -715,9 +715,9 @@ describe('flujos declarados', async () => {
   const archivos = (await readdir(CARPETA_FLUJOS)).filter((nombre) => nombre.endsWith('.ts'));
 
   it.each(archivos)('todos los pasos de %s declaran su condición', async (archivo) => {
-    const { flujos } = (await import(pathToFileURL(resolve(CARPETA_FLUJOS, archivo)).href)) as {
-      flujos: Flujo[];
-    };
+    const { flujos = [] } = (await import(
+      pathToFileURL(resolve(CARPETA_FLUJOS, archivo)).href
+    )) as { flujos?: Flujo[] };
     for (const flujo of flujos) expect(() => validarFlujo(flujo)).not.toThrow();
   });
 });

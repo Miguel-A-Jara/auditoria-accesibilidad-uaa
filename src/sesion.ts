@@ -1,0 +1,213 @@
+import type { Locator, Page } from 'playwright';
+import {
+  accionarControl,
+  declaraLoMismo,
+  exigirControlBienDeclarado,
+  exigirControlPermitido,
+  exigirProhibidoBienDeclarado,
+  exigirTexto,
+  type SesionDelRecorrido,
+  ubicarControl,
+} from './recorrido.ts';
+import type { Campo, Control, ControlProhibido, SesionDeclarada } from './tipos.ts';
+
+const SELECTOR_DE_VERIFICACION = [
+  'iframe[src*="recaptcha/"]',
+  'iframe[src*="hcaptcha.com"]',
+  'iframe[src*="challenges.cloudflare.com"]',
+  '.g-recaptcha',
+  '.h-captcha',
+  '.cf-turnstile',
+  'input[autocomplete="one-time-code"]',
+].join();
+
+export interface Credenciales {
+  usuario: string;
+  contrasena: string;
+}
+
+export interface SesionDelPortal extends SesionDelRecorrido {
+  estaAbierta: () => boolean;
+  cerrar: (controlesProhibidos: ControlProhibido[]) => Promise<boolean>;
+}
+
+export function validarSesion(sesion: SesionDeclarada): void {
+  const { portal, inicio, caducada, cierre, controlesProhibidos = [] } = sesion;
+  const origen = `la sesión del portal «${portal}»`;
+  for (const campo of [inicio.usuario, inicio.contrasena]) {
+    if ('nombre' in campo) exigirTexto(origen, 'nombre', campo.nombre);
+    else exigirTexto(origen, 'selector', campo.selector);
+  }
+  if ('visible' in caducada) {
+    exigirTexto(origen, 'visible', caducada.visible);
+    exigirTexto(origen, 'ausente', caducada.ausente);
+  }
+  const direcciones = [
+    inicio.direccion,
+    ...('direccion' in caducada ? [caducada.direccion] : []),
+    ...(cierre.direccion === undefined ? [] : [cierre.direccion]),
+  ];
+  for (const direccion of direcciones) {
+    if (!URL.canParse(direccion))
+      throw new Error(`${origen} declara una dirección que no es válida`);
+  }
+  for (const llegada of [inicio.llegada, cierre.llegada]) exigirTexto(origen, 'llegada', llegada);
+  for (const prohibido of controlesProhibidos) exigirProhibidoBienDeclarado(origen, prohibido);
+  for (const control of [inicio.enviar, cierre.control]) {
+    exigirControlBienDeclarado(origen, control);
+  }
+  exigirControlPermitido(inicio.enviar, controlesProhibidos);
+}
+
+export function prepararSesion(
+  pagina: Page,
+  declarada: SesionDeclarada,
+  credenciales: Credenciales,
+): SesionDelPortal {
+  const { portal, inicio, caducada, cierre } = declarada;
+  let estado: 'sin iniciar' | 'enviada' | 'abierta' | 'cerrada' = 'sin iniciar';
+
+  const reunir = (prohibidos: ControlProhibido[]) => [
+    ...(declarada.controlesProhibidos ?? []),
+    ...prohibidos,
+  ];
+
+  const muestraElInicio = async () => {
+    if ('visible' in caducada) {
+      const hayFormulario = await estaVisible(pagina.locator(caducada.visible));
+      return hayFormulario && (await pagina.locator(caducada.ausente).count()) === 0;
+    }
+    return (
+      coincideLaDireccion(pagina.url(), caducada.direccion) ||
+      (await estaVisible(ubicarCampo(pagina, inicio.usuario)))
+    );
+  };
+
+  return {
+    estaAbierta: () => estado === 'abierta',
+
+    async iniciar(controlesProhibidos) {
+      if (estado !== 'sin iniciar') {
+        throw new Error(`la sesión del portal «${portal}» ya se inició una vez en esta ejecución`);
+      }
+      await abrirFormulario(pagina, declarada);
+      await completarCampo(pagina, declarada, 'usuario', credenciales.usuario);
+      await completarCampo(pagina, declarada, 'contrasena', credenciales.contrasena);
+      estado = 'enviada';
+      await accionarControlUnico(pagina, inicio.enviar, reunir(controlesProhibidos));
+      await esperarLlegada(pagina, declarada);
+      estado = 'abierta';
+    },
+
+    async exigirVigente(paso) {
+      if (estado !== 'abierta' || !(await muestraElInicio())) return;
+      estado = 'cerrada';
+      throw new Error(
+        `la sesión del portal «${portal}» caducó en el paso ${paso.id}: el portal volvió al inicio de sesión`,
+      );
+    },
+
+    async cerrar(controlesProhibidos) {
+      const hayQueCerrar = estado === 'enviada' || estado === 'abierta';
+      estado = 'cerrada';
+      if (!hayQueCerrar || (await muestraElInicio())) return false;
+      const prohibidos = reunir(controlesProhibidos).filter(
+        (prohibido) => !declaraLoMismo(cierre.control, prohibido),
+      );
+      if (cierre.direccion && !(await estaVisible(ubicarControl(pagina, cierre.control)))) {
+        await pagina.goto(cierre.direccion, { waitUntil: 'load' });
+      }
+      await accionarControlUnico(pagina, cierre.control, prohibidos);
+      await visibles(pagina, cierre.llegada).first().waitFor();
+      return true;
+    },
+  };
+}
+
+async function accionarControlUnico(
+  pagina: Page,
+  control: Control,
+  controlesProhibidos: ControlProhibido[],
+): Promise<void> {
+  if ('selector' in control) await pagina.locator(control.selector).waitFor();
+  await accionarControl(pagina, control, controlesProhibidos);
+}
+
+async function abrirFormulario(pagina: Page, { portal, inicio }: SesionDeclarada): Promise<void> {
+  const respuesta = await pagina.goto(inicio.direccion, { waitUntil: 'load' });
+  if (respuesta && !respuesta.ok()) {
+    throw new Error(
+      `el inicio de sesión del portal «${portal}» respondió con el código HTTP ${respuesta.status()}`,
+    );
+  }
+  await visibles(pagina, SELECTOR_DE_VERIFICACION)
+    .or(ubicarCampo(pagina, inicio.usuario).filter({ visible: true }))
+    .first()
+    .waitFor();
+  if (new URL(pagina.url()).origin !== new URL(inicio.direccion).origin) {
+    throw new Error(`el inicio de sesión del portal «${portal}» llevó a otro sitio`);
+  }
+  await exigirSinVerificacion(pagina, portal);
+}
+
+async function completarCampo(
+  pagina: Page,
+  { portal, inicio }: SesionDeclarada,
+  campo: 'usuario' | 'contrasena',
+  valor: string,
+): Promise<void> {
+  try {
+    await ubicarCampo(pagina, inicio[campo]).fill(valor);
+  } catch {
+    throw new Error(
+      `no se pudo completar el campo «${campo}» del inicio de sesión del portal «${portal}»`,
+    );
+  }
+}
+
+async function esperarLlegada(pagina: Page, { portal, inicio }: SesionDeclarada): Promise<void> {
+  try {
+    await visibles(pagina, inicio.llegada)
+      .or(visibles(pagina, SELECTOR_DE_VERIFICACION))
+      .first()
+      .waitFor();
+  } catch {
+    throw new Error(
+      `el portal «${portal}» no llegó a la pantalla que sigue al inicio de sesión. No se reintenta: revisa el usuario y la contraseña, y si el portal muestra un aviso`,
+    );
+  }
+  await exigirSinVerificacion(pagina, portal);
+}
+
+async function exigirSinVerificacion(pagina: Page, portal: string): Promise<void> {
+  if (!(await estaVisible(pagina.locator(SELECTOR_DE_VERIFICACION)))) return;
+  throw new Error(
+    `el portal «${portal}» pide una verificación contra robots o un código adicional. La herramienta no la resuelve`,
+  );
+}
+
+function ubicarCampo(pagina: Page, campo: Campo): Locator {
+  if ('selector' in campo) return pagina.locator(campo.selector);
+  return pagina
+    .getByLabel(campo.nombre, { exact: true })
+    .or(pagina.getByPlaceholder(campo.nombre, { exact: true }));
+}
+
+function visibles(pagina: Page, selector: string): Locator {
+  return pagina.locator(selector).filter({ visible: true });
+}
+
+async function estaVisible(elementos: Locator): Promise<boolean> {
+  return (await elementos.filter({ visible: true }).count()) > 0;
+}
+
+function coincideLaDireccion(actual: string, senal: string): boolean {
+  const [direccion, esperada] = [new URL(actual), new URL(senal)];
+  return (
+    direccion.origin === esperada.origin &&
+    direccion.pathname === esperada.pathname &&
+    [...esperada.searchParams].every(
+      ([nombre, valor]) => direccion.searchParams.get(nombre) === valor,
+    )
+  );
+}

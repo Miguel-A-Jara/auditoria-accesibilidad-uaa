@@ -8,6 +8,7 @@
   "type": "module",
   "scripts": {
     "auditar": "node src/cli.ts auditar",
+    "probar-sesion": "node src/cli.ts probar-sesion",
     "instalar-navegador": "playwright install --no-shell chromium",
     "prepare": "vp config --no-agent",
     "comprobar": "vp check",

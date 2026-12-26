@@ -26,7 +26,7 @@ export const sesion = {
       motivo: '«Salir» no tiene rol de botón ni de enlace, y hay dos controles con ese texto',
     },
     texto: 'Salir',
-    ventana: { visible: VENTANA_DE_CUOTAS, cerrar: { rol: 'button', nombre: 'Cancelar' } },
+    ventana: { visible: VENTANA_DE_CUOTAS, cerrar: { rol: 'button', patron: '(?:.+ )?Cancelar' } },
     llegada: 'app-login ion-input[name=user]',
   },
   controlesProhibidos: [{ selector: SALIR_EN_LA_LISTA }, { selector: SALIR_EN_LA_CABECERA }],
@@ -87,7 +87,7 @@ export const flujos = [
       {
         id: 'T11-03',
         descripcion: 'Ventana «Selección de cuotas a abonar», sin aceptar',
-        accion: { tipo: 'clic', rol: 'button', nombre: 'Vencimientos de cuotas' },
+        accion: { tipo: 'clic', rol: 'button', patron: '(?:add outline )?Vencimientos de cuotas' },
         esperar: { selector: `body:not(:has(ion-loading)) ${VENTANA_DE_CUOTAS}` },
         ultimoPermitido: true,
       },

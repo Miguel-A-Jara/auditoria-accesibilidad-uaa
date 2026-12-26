@@ -26,11 +26,11 @@ const CON_SESION = `<app-menu><ion-menu>
     <ion-list><ion-item data-prohibido="salir-lista" onclick="salir()"><ion-icon name="exit-outline"></ion-icon>Salir</ion-item></ion-list>
   </ion-menu></app-menu>
   <app-procesar-pago>${tabla}
-    <button onclick="abrirCuotas()">Vencimientos de cuotas</button>
+    <button onclick="abrirCuotas()"><ion-icon role="img" aria-label="add outline"></ion-icon> Vencimientos de cuotas</button>
     <button data-prohibido="tarjeta">Realizar pago con tarjeta</button>
     <button data-prohibido="zimple">Realizar pago con ZIMPLE</button></app-procesar-pago>`;
 const VENTANA = `<app-details>${tabla}<button data-prohibido="aceptar">Aceptar</button>
-  <button onclick="this.closest('ion-modal').remove()">Cancelar</button></app-details>`;
+  <button onclick="this.closest('ion-modal').remove()"><ion-icon role="img" aria-label="close"></ion-icon> Cancelar</button></app-details>`;
 
 const DATOS = Buffer.from(
   JSON.stringify({ persona: PERSONA, conSesion: CON_SESION, ventana: VENTANA }),
@@ -91,7 +91,7 @@ describe('flujo del portal de pagos, con una aplicación local que lo imita', ()
       ['T11-03', true],
     ]);
     expect(recorrido.mensajes.slice(-2)).toEqual([
-      'Acción sin auditar, antes de cerrar la sesión: clic en el control «Cancelar»',
+      'Acción sin auditar, antes de cerrar la sesión: clic en el control con el patrón «(?:.+ )?Cancelar»',
       'Sesión cerrada en el portal «portal-pagos»',
     ]);
   });

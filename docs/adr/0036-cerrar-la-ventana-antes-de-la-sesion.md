@@ -18,6 +18,7 @@ La acción respeta los controles prohibidos y se informa en la consola como acci
 
 ## Consecuencias
 
+- Los iconos de este portal suman texto al nombre del botón. En la ejecución `2026-12-26T16-14-49-762Z`, «Vencimientos de cuotas» se llamaba «add outline Vencimientos de cuotas» y el nombre exacto no lo encontró. Ese control y «Cancelar» se señalan por patrón (ADR 0025), que admite el texto del icono.
 - «Aceptar» y los botones de pago están prohibidos en todo el flujo T11, también durante el cierre.
 - La acción no figura en `accionesSinAuditar` de ningún estado, porque ocurre después del último.
 - T11-02 no se da por listo hasta que el formulario de inicio de sesión queda oculto, para no auditar las dos pantallas juntas (ADR 0035).

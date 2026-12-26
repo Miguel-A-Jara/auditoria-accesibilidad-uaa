@@ -18,7 +18,7 @@ Un ADR aceptado no se reescribe. Si una decisión cambia, se escribe un ADR nuev
 | [0010](0010-ultimo-paso-permitido.md) | Los flujos terminan en el paso marcado como último permitido | Aceptada |
 | [0011](0011-vite-plus-core-como-vite.md) | Sustituir Vite por el núcleo de Vite+ | Aceptada |
 | [0012](0012-definicion-sin-formato.md) | No reformatear la definición de la herramienta | Aceptada |
-| [0013](0013-condicion-de-renderizado-obligatoria.md) | Cada paso declara el selector que prueba su renderizado | Aceptada; 0015 lleva la regla al tipo `Paso` y 0023 explica la espera adicional |
+| [0013](0013-condicion-de-renderizado-obligatoria.md) | Cada paso declara el selector que prueba su renderizado | Aceptada; 0015 lleva la regla al tipo `Paso` 0023 explica la espera adicional y 0034 cambia qué elemento se espera |
 | [0014](0014-ubicacion-del-navegador.md) | Fijar la ubicación del navegador en `config` de `package.json` | Aceptada |
 | [0015](0015-selector-obligatorio-en-el-tipo.md) | El tipo `Paso` y la definición exigen `esperar.selector` | Aceptada |
 | [0016](0016-carrusel-por-diapositiva.md) | Cada diapositiva de un carrusel se audita como un componente aparte | Aceptada; 0022 reemplaza la zona auditada |
@@ -39,3 +39,4 @@ Un ADR aceptado no se reescribe. Si una decisión cambia, se escribe un ADR nuev
 | [0031](0031-verificar-cada-estado-guardado.md) | Cada estado guardado se verifica, y no se conserva si contiene un dato de la sesión | Aceptada |
 | [0032](0032-ajustes-de-ecampus.md) | Las zonas y la espera de eCampus se ajustan a lo que encontró la primera ejecución | Aceptada |
 | [0033](0033-colores-de-la-malla.md) | T8-02 conserva los colores de las filas de la malla | Aceptada |
+| [0034](0034-espera-cualquier-elemento-visible.md) | Un paso está listo cuando cualquier elemento que coincide es visible | Aceptada |

@@ -33,6 +33,7 @@ const PANTALLAS: Record<string, [etiqueta: string, contenido: string]> = {
   home: [
     'app-home',
     `<ion-label class="texto-usuario">${PRIVADO}</ion-label><ion-label class="custom-label">${PERSONA.username}</ion-label>
+    <div hidden><app-noticias><ion-card>${IMAGEN}</ion-card></app-noticias></div>
     <app-noticias><ion-card>${IMAGEN}</ion-card></app-noticias>`,
   ],
   horarioclases: [

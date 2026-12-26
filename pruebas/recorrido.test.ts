@@ -48,11 +48,13 @@ function crearPagina(
     },
     locator: (selector: string) => ({
       elementHandles: async () => [],
-      first: () => ({
-        waitFor: async ({ state }: { state: string }) => {
-          llamadas.push(`esperar ${selector} ${state}`);
-          await esperarElemento();
-        },
+      filter: ({ visible }: { visible: boolean }) => ({
+        first: () => ({
+          waitFor: async () => {
+            llamadas.push(`esperar ${selector} ${visible ? 'visible' : 'sin filtrar'}`);
+            await esperarElemento();
+          },
+        }),
       }),
     }),
     getByRole: (rol: string, { name, exact }: { name: string; exact: boolean }) => ({
@@ -357,6 +359,21 @@ describe('controles en una página real', () => {
     await mostrar(CONTROLES);
     await ejecutarPaso(pagina, pasoConClic(control, ['Confirmar']));
     expect(await clics()).toEqual([esperado]);
+  });
+
+  it('da por listo el paso si el primer elemento que coincide está oculto y otro es visible', async () => {
+    await pagina.setContent('<main hidden><p>Noticia</p></main><main><p>Noticia</p></main>');
+    const paso = crearPaso('P1-01', { selector: 'main p' });
+    await ejecutarPaso(pagina, { ...paso, accion: { tipo: 'esperar', selector: 'main p' } });
+  });
+
+  it('no da por listo el paso si todos los elementos que coinciden están ocultos', async () => {
+    await pagina.setContent('<main hidden><p>Noticia</p></main><main hidden><p>Noticia</p></main>');
+    pagina.setDefaultTimeout(500);
+    const paso = crearPaso('P1-01', { selector: 'main p' });
+    await expect(
+      ejecutarPaso(pagina, { ...paso, accion: { tipo: 'esperar', selector: 'main p' } }),
+    ).rejects.toThrow('Timeout 500ms');
   });
 
   it('no elige si el patrón coincide con más de un control', async () => {

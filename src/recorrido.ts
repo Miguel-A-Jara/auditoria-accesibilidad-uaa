@@ -429,7 +429,7 @@ function vigilarEnLaPagina({
 }
 
 async function esperarVisible(pagina: Page, selector: string): Promise<void> {
-  await pagina.locator(selector).first().waitFor({ state: 'visible' });
+  await pagina.locator(selector).filter({ visible: true }).first().waitFor();
 }
 
 async function esperarDiapositiva(diapositivas: Locator, anterior?: number): Promise<number> {

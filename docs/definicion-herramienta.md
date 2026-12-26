@@ -52,6 +52,8 @@ auditoria-accesibilidad-uaa/
 │   ├── sesion.ts
 │   ├── recorrido.ts
 │   ├── captura.ts
+│   ├── anonimizacion.ts
+│   ├── verificacion.ts
 │   ├── auditoria.ts
 │   ├── indicadores.ts
 │   ├── almacenamiento.ts
@@ -71,6 +73,8 @@ auditoria-accesibilidad-uaa/
 Un módulo por responsabilidad. Si un módulo crece, se convierte en carpeta con el mismo nombre; el nombre no cambia.
 
 > **Nota del 26/12/2026 (T-08).** Se elimina la carpeta `sesiones/`: la herramienta no guarda ningún estado del navegador. Se agregan los módulos `configuracion`, `portales` y `sesion`. Motivo en los ADR 0028 y 0029.
+
+> **Nota del 26/12/2026 (T-08, anonimización).** Se agregan los módulos `anonimizacion` y `verificacion`. Motivo en los ADR 0030 y 0031.
 
 ## 4. Módulos y funciones principales
 
@@ -92,7 +96,11 @@ Estos nombres son definitivos. El libro los copia tal cual.
 | `captura` | `capturarEstado` | Guarda el HTML renderizado justo antes de auditar y la captura de pantalla después | T-02 (mínimo), T-05 |
 | `captura` | `capturarComponente` | Guarda el fragmento de HTML, la imagen y el texto alternativo de un componente | T-05 |
 | `captura` | `detectarDocumentos` | Reúne los enlaces a documentos descargables del estado, sin pedirlos al servidor | T-05 |
-| `captura` | `anonimizarCaptura` | Reemplaza datos personales en el HTML y enmascara esas zonas en la imagen, antes de guardar | T-08 |
+| `captura` | `anonimizarCaptura` | Reemplaza en la página abierta los datos personales de las zonas declaradas y los valores de la sesión, antes de guardar, auditar y tomar la imagen | T-08 |
+| `anonimizacion` | `validarAnonimizacion` | Comprueba las zonas y los orígenes de los valores de un portal antes de abrir el navegador | T-08 |
+| `anonimizacion` | `prepararAnonimizacion` | Entrega las operaciones de un portal: leer los valores de la sesión, anonimizar, limpiar y restaurar la dirección, e informar las zonas sin coincidencias | T-08 |
+| `anonimizacion` | `prepararBusqueda` | Convierte un valor de la sesión en las expresiones que lo encuentran, también codificado o en otro orden | T-08 |
+| `verificacion` | `verificarEstado` | Busca datos personales en los archivos de un estado guardado: falla si queda un valor de la sesión y advierte por patrones generales | T-08 |
 | `auditoria` | `auditarEstado` | Ejecuta axe-core sobre el estado actual, sin las zonas de sus componentes, y devuelve las violaciones | T-02, T-05 |
 | `auditoria` | `auditarComponente` | Ejecuta axe-core solo sobre la zona de un componente y marca sus violaciones con su identificador | T-05 |
 | `auditoria` | `mapearCriterio` | Traduce una regla de axe-core a su criterio de éxito, su nivel y su severidad | T-02 (básico), T-05 |
@@ -117,6 +125,8 @@ Estos nombres son definitivos. El libro los copia tal cual.
 > **Nota del 25/12/2026 (T-08).** Se precisan las descripciones de `validarFlujo` y `ejecutarPaso`. Ningún nombre cambia. Motivo en los ADR 0025 a 0027.
 
 > **Nota del 26/12/2026 (T-08).** Se agregan las funciones de `configuracion`, `portales` y `sesion`, y el comando `probar-sesion`. `ejecutarPaso` también inicia sesión. Ningún nombre anterior cambia. Motivo en los ADR 0028 y 0029.
+
+> **Nota del 26/12/2026 (T-08, anonimización).** Se agregan las funciones de `anonimizacion` y `verificacion`. `anonimizarCaptura` conserva su nombre y se precisa su descripción: el reemplazo se hace en el navegador, así que la imagen no necesita un enmascarado aparte. Motivo en los ADR 0024, 0030 y 0031.
 
 En T-02, los módulos `indicadores`, `correccion` e `informe` existen como archivos con las funciones declaradas y sin implementar (lanzan un error «no implementado: T-NN»). No adelantes su lógica.
 
@@ -217,6 +227,8 @@ Reglas del esquema:
 
 > **Nota del 26/12/2026 (T-08).** Los campos no cambian; se precisan dos. `Ejecucion.flujos` guarda el orden del recorrido, que es fijo. `EstadoCapturado.requiereSesion` deja de copiar el valor del flujo e indica si la sesión estaba abierta: en T11-01 es falso aunque el flujo la requiera. Motivo en el ADR 0028.
 
+> **Nota del 26/12/2026 (T-08, anonimización).** Los campos no cambian. En los portales que declaran su anonimización, todos los archivos del estado se guardan ya anonimizados, y `direccion` y la dirección de `axe-crudo.json` no tienen parámetros ni valores de la sesión. La carpeta de un estado que no pasa la verificación, o que falla antes, no se conserva. Motivo en los ADR 0030 y 0031.
+
 ## 6. Declaración de flujos
 
 Los flujos son datos. Agregar un flujo no debe requerir tocar `src/`.
@@ -306,9 +318,33 @@ export type SenalDeCaducidad =
 export type Campo =
   | { nombre: string }           // etiqueta o texto de ejemplo exacto
   | { selector: string };
+
+export interface AnonimizacionDeclarada {
+  portal: Portal;
+  zonas: ZonaPersonal[];         // se aplican todas en cada captura del portal
+  valores?: ValorDeclarado[];    // obligatorio si el portal tiene flujos con sesion
+}
+
+export interface ZonaPersonal {
+  selector: string;              // selector CSS; si no coincide, se ignora y se informa al final
+  texto?: boolean;
+  atributos?: string[];          // 'title', 'alt', 'href'...; nunca 'id', 'src' ni 'srcset'
+  imagen?: boolean;              // imagen neutra del mismo tamaño
+}
+
+export type DatoDeSesion = 'nombre' | 'identificador' | 'claveDeSesion' | 'documento' | 'correo';
+
+export type ValorDeclarado = { dato: DatoDeSesion } & OrigenDelValor;
+
+export type OrigenDelValor =
+  | { selector: string; atributo?: string }   // sin atributo, el texto del elemento
+  | { variable: string }         // 'M.cfg.userId'
+  | { almacenamiento: string };  // clave de localStorage
 ```
 
-Cada archivo de `flujos/` corresponde a un portal y puede exportar `flujos`, `sesion` o los dos.
+Cada archivo de `flujos/` corresponde a un portal y puede exportar `flujos`, `sesion` y `anonimizacion`.
+
+**Controles dentro de una zona.** Después de anonimizar, la herramienta sigue navegando sobre la página enmascarada. Un control que está dentro de una zona, o cuyo nombre contiene un valor de la sesión, se declara por selector, nunca por nombre ni por patrón, tanto para accionarlo como para prohibirlo. `validarFlujo` no puede comprobarlo. Si el `href` de un enlace contiene un valor de la sesión o es un atributo enmascarado, a esa página se llega con `navegar`.
 
 > **Nota del 25/12/2026.** `esperar` y `esperar.selector` pasan a ser obligatorios: todo paso declara el elemento de contenido que prueba su renderizado. `milisegundos` sigue siendo opcional y se suma al selector, no lo reemplaza. Cambio pedido por el autor. Motivo en los ADR 0013 y 0015.
 
@@ -317,6 +353,8 @@ Cada archivo de `flujos/` corresponde a un portal y puede exportar `flujos`, `se
 > **Nota del 25/12/2026 (T-08).** `Control` pasa a tener tres formas y agrega el rol `radio`. `Paso` agrega `accionesSinAuditar`, y su acción pasa a llamarse `Accion`, sin cambios. `controlesProhibidos` admite patrones y selectores, y también se declara en `Flujo`. Los flujos T1 y T2 no cambian. Motivo en los ADR 0025, 0026 y 0027.
 
 > **Nota del 26/12/2026 (T-08).** `Accion` agrega `iniciarSesion`, que solo vale como acción principal; las demás pasan a llamarse también `AccionSinAuditar`. Se agregan `SesionDeclarada`, `SenalDeCaducidad` y `Campo`, y el marcador `{curso}` en las direcciones. Los flujos T1 y T2 no cambian. Motivo en los ADR 0028 y 0029.
+
+> **Nota del 26/12/2026 (T-08, anonimización).** Se agregan `AnonimizacionDeclarada`, `ZonaPersonal`, `DatoDeSesion`, `ValorDeclarado` y `OrigenDelValor`, y la regla de los controles dentro de una zona. Las zonas reales se declaran con los flujos de cada portal. Los flujos T1 y T2 no cambian. Motivo en el ADR 0030.
 
 Para T-02, `flujos/sitio-institucional.ts` declara solo esto:
 

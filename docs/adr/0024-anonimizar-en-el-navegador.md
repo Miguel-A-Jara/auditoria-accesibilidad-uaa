@@ -1,6 +1,6 @@
 # 0024. La anonimización se hace en el navegador, antes de auditar y de capturar
 
-- **Estado:** aceptada, sin implementar. Corresponde a T-08
+- **Estado:** aceptada. La implementa el [ADR 0030](0030-zonas-y-valores-de-la-sesion.md), que también resuelve la dirección completa
 - **Fecha:** 2026-12-25
 - **Origen:** decisión del autor para T-08. Resuelve lo que el ADR 0003 dejó pendiente sobre `axe-crudo.json`.
 

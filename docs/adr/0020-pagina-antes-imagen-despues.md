@@ -1,6 +1,6 @@
 # 0020. La página se guarda justo antes de auditarla y la imagen, después
 
-- **Estado:** aceptada
+- **Estado:** aceptada. El [ADR 0031](0031-verificar-cada-estado-guardado.md) reemplaza una consecuencia: si la auditoría falla, el HTML no se conserva
 - **Fecha:** 2026-12-25
 - **Origen:** decisión 5 del autor para T-05.
 

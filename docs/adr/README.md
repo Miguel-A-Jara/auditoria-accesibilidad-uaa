@@ -42,3 +42,4 @@ Un ADR aceptado no se reescribe. Si una decisión cambia, se escribe un ADR nuev
 | [0034](0034-espera-cualquier-elemento-visible.md) | Un paso está listo cuando cualquier elemento que coincide es visible | Aceptada |
 | [0035](0035-pantalla-lista-en-la-uaapp-web.md) | Los pasos con sesión de la UAApp web esperan a que la pantalla esté lista | Aceptada |
 | [0036](0036-cerrar-la-ventana-antes-de-la-sesion.md) | La ventana de T11-03 se cierra antes de cerrar la sesión | Aceptada |
+| [0037](0037-ventana-de-pagos-ya-abierta.md) | T11-03 espera a que la ventana termine de abrirse | Aceptada |

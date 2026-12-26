@@ -29,7 +29,7 @@ const CON_SESION = `<app-menu><ion-menu>
     <button onclick="abrirCuotas()"><ion-icon role="img" aria-label="add outline"></ion-icon> Vencimientos de cuotas</button>
     <button data-prohibido="tarjeta">Realizar pago con tarjeta</button>
     <button data-prohibido="zimple">Realizar pago con ZIMPLE</button></app-procesar-pago>`;
-const VENTANA = `<app-details>${tabla}<button data-prohibido="aceptar">Aceptar</button>
+const VENTANA = `<ion-backdrop style="pointer-events: none"></ion-backdrop><app-details>${tabla}<button data-prohibido="aceptar">Aceptar</button>
   <button onclick="this.closest('ion-modal').remove()"><ion-icon role="img" aria-label="close"></ion-icon> Cancelar</button></app-details>`;
 
 const DATOS = Buffer.from(
@@ -61,7 +61,10 @@ const APLICACION = `<title>Pagos</title><style>
       setTimeout(() => formulario.classList.add('ion-page-hidden'), 200);
       setTimeout(() => aviso.remove(), 400);
     }
-    function abrirCuotas() { agregar('ion-modal', ventana); }
+    function abrirCuotas() {
+      const fondo = agregar('ion-modal', ventana).querySelector('ion-backdrop');
+      setTimeout(() => fondo.removeAttribute('style'), 300);
+    }
     function salir() {
       localStorage.clear();
       contenido.innerHTML = '';
@@ -113,6 +116,10 @@ describe('flujo del portal de pagos, con una aplicación local que lo imita', ()
     }
     expect(recorrido.estados[1]!.html).toContain('<app-login class="ion-page-hidden">');
     expect(recorrido.estados[1]!.html).not.toContain('<ion-loading');
+  });
+
+  it('espera a que la ventana termine de abrirse', () => {
+    expect(recorrido.estados[2]!.html).toContain('<ion-backdrop></ion-backdrop>');
   });
 
   it('usa todas las zonas declaradas', () => {

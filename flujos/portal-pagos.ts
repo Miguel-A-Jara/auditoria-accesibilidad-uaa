@@ -1,7 +1,10 @@
 import type { AnonimizacionDeclarada, Flujo, SesionDeclarada } from '../src/tipos.ts';
 
 const INICIO_DE_SESION = 'https://pagos.uaa.edu.py/login';
-const VENTANA_DE_CUOTAS = 'ion-modal app-details .parrafo_total';
+const TOTAL_DE_CUOTAS = 'app-details .parrafo_total';
+const VENTANA_DE_CUOTAS = `ion-modal ${TOTAL_DE_CUOTAS}`;
+const VENTANA_YA_ABIERTA =
+  'body:not(:has(ion-loading)) ion-modal:not(:has(ion-backdrop[style*="pointer-events"]))';
 const SALIR_EN_LA_LISTA =
   'app-menu ion-menu ion-list > ion-item:has(> ion-icon[name="exit-outline"])';
 const SALIR_EN_LA_CABECERA = 'app-menu ion-menu ion-header ion-menu-toggle > a:last-of-type';
@@ -88,7 +91,7 @@ export const flujos = [
         id: 'T11-03',
         descripcion: 'Ventana «Selección de cuotas a abonar», sin aceptar',
         accion: { tipo: 'clic', rol: 'button', patron: '(?:add outline )?Vencimientos de cuotas' },
-        esperar: { selector: `body:not(:has(ion-loading)) ${VENTANA_DE_CUOTAS}` },
+        esperar: { selector: `${VENTANA_YA_ABIERTA} ${TOTAL_DE_CUOTAS}` },
         ultimoPermitido: true,
       },
     ],

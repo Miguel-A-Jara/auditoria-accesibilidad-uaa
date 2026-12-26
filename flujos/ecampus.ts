@@ -4,8 +4,10 @@ const TARJETAS_DE_CURSOS = '[data-region=courses-view] [data-region=course-conte
 const LINEA_DE_TIEMPO_CARGANDO =
   '.block_timeline .tab-pane.active [data-region="event-list-loading-placeholder"]:not(.hidden)';
 const ACTIVIDADES_DE_LA_LINEA = '.block_timeline [data-region="event-list-content"]';
-const INDICE_DEL_CURSO_CARGADO =
-  'body:not(:has(#courseindex [data-region="loading-placeholder-content"]))';
+const RELLENO_DEL_INDICE = '#courseindex [data-region="loading-placeholder-content"]';
+const ENLACE_SIN_COMPLETAR = '#courseindex a[data-anchor="true"][href^="#"]';
+const INDICE_DEL_CURSO_CARGADO = `body:not(:has(${RELLENO_DEL_INDICE}))`;
+const INDICE_DEL_CURSO_COMPLETO = `body:not(:has(${RELLENO_DEL_INDICE}, ${ENLACE_SIN_COMPLETAR}))`;
 const CAMBIAN_EL_AVANCE = [
   { selector: '[data-action=toggle-manual-completion]' },
   { patron: String.raw`.*Presione para deshacer\.` },
@@ -187,7 +189,7 @@ export const flujos = [
         descripcion: 'Listado de avisos del curso',
         accion: { tipo: 'clic', rol: 'link', nombre: 'Avisos Foro' },
         esperar: {
-          selector: `${INDICE_DEL_CURSO_CARGADO} table.discussion-list tr.discussion .topic a`,
+          selector: `${INDICE_DEL_CURSO_COMPLETO} table.discussion-list tr.discussion .topic a`,
         },
         controlesProhibidos: ['Marcar como favorita esta discusión'],
       },
@@ -201,7 +203,7 @@ export const flujos = [
           motivo: 'el nombre del enlace es el título del aviso, que cambia con cada curso',
         },
         esperar: {
-          selector: `${INDICE_DEL_CURSO_CARGADO} article.forum-post-container .post-content-container`,
+          selector: `${INDICE_DEL_CURSO_COMPLETO} article.forum-post-container .post-content-container`,
         },
         controlesProhibidos: ['Activar el menú de discusión'],
       },
@@ -229,7 +231,7 @@ export const flujos = [
           tipo: 'navegar',
           direccion: 'https://e.uaa.edu.py/grade/report/user/index.php?id={curso}',
         },
-        esperar: { selector: 'table.user-grade .rowtitle' },
+        esperar: { selector: `${INDICE_DEL_CURSO_COMPLETO} table.user-grade .rowtitle` },
       },
       {
         id: 'T5-03',

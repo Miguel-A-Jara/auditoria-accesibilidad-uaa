@@ -45,9 +45,14 @@ const PORTADA = `<div id="carousel-indicators">
       for (const item of document.querySelectorAll('.carousel-item')) item.hidden = !item.hidden;
     };</script>`;
 
-const INDICE_DEL_CURSO = `<nav id="courseindex"><div data-region="loading-placeholder-content">…</div></nav>
+const indiceDelCurso = (completaLosEnlaces: boolean) => `
+  <nav id="courseindex"><div data-region="loading-placeholder-content">…</div></nav>
   <script>setTimeout(() => {
-    document.querySelector('#courseindex').innerHTML = '<a href="/course/view.php?id=${CURSO}#sectionid-1">Unidad</a>';
+    const indice = document.querySelector('#courseindex');
+    indice.innerHTML = '<a href="/course/view.php?id=${CURSO}#sectionid-1">Unidad</a><a data-anchor="true" href="#module-7">Guía</a>';
+    if (${completaLosEnlaces}) setTimeout(() => {
+      indice.querySelector('[data-anchor]').setAttribute('href', '/course/view.php?id=${CURSO}#module-7');
+    }, 400);
   }, 600);</script>`;
 
 const PAGINAS: Record<string, string> = {
@@ -84,7 +89,7 @@ const PAGINAS: Record<string, string> = {
   ),
   [`/course/view.php?id=${CURSO}`]: conSesion(
     `Curso: ${PRIVADO}`,
-    `${INDICE_DEL_CURSO}<div id="course-header-banner-text">${PRIVADO}</div>
+    `${indiceDelCurso(false)}<div id="course-header-banner-text">${PRIVADO}</div>
     <ul id="section-0"><li class="activity"><a class="aalink" href="/mod/forum/view.php?id=5">Avisos<span> Foro</span></a></li>
       <li class="activity"><a class="aalink" data-prohibido="programa" href="/mod/resource/view.php?id=6">Programa de la Materia<span> Archivo</span></a>
         <button data-prohibido="avance" aria-label="Programa de la Materia esta marcado como completado. Presione para deshacer.">Hecho</button>
@@ -92,7 +97,7 @@ const PAGINAS: Record<string, string> = {
   ),
   '/mod/forum/view.php?id=5': conSesion(
     'Avisos',
-    `${INDICE_DEL_CURSO}<nav class="breadcrumb"><a href="/course/view.php?id=${CURSO}" title="${PRIVADO}">${PRIVADO}</a></nav>
+    `${indiceDelCurso(true)}<nav class="breadcrumb"><a href="/course/view.php?id=${CURSO}" title="${PRIVADO}">${PRIVADO}</a></nav>
     <div data-initialuserid="${AUTOR}"><table class="discussion-list"><tbody>${[2, 1]
       .map(
         (aviso) => `<tr class="discussion">
@@ -104,7 +109,7 @@ const PAGINAS: Record<string, string> = {
   ),
   '/mod/forum/discuss.php?d=1': conSesion(
     'Aviso',
-    `${INDICE_DEL_CURSO}<button data-prohibido="menu">Activar el menú de discusión</button>
+    `${indiceDelCurso(true)}<button data-prohibido="menu">Activar el menú de discusión</button>
     <article class="forum-post-container"><header>${FOTO}>
       <a href="https://e.uaa.edu.py/user/view.php?id=${AUTOR}&amp;course=${CURSO}">${PRIVADO}</a></header>
       <div aria-label="Aviso de ${PRIVADO}"><div class="post-content-container">Para ${PRIVADO} ${ADJUNTOS}</div></div>
@@ -118,7 +123,7 @@ const PAGINAS: Record<string, string> = {
   ),
   [`/grade/report/user/index.php?id=${CURSO}`]: conSesion(
     `Curso: ${PRIVADO}`,
-    `<div class="user-heading"><h2>${PERSONA.nombre}</h2></div>
+    `${indiceDelCurso(true)}<div class="user-heading"><h2>${PERSONA.nombre}</h2></div>
     <table class="user-grade"><tr><th class="category"><div class="category-content"><a href="#">Colapsar</a>
       <span>${PRIVADO}</span></div></th></tr><tr><th class="rowtitle" id="row_${PERSONA.identificador}">Parcial</th>
       ${['grade', 'percentage', 'weight', 'contributiontocoursetotal', 'feedback']
@@ -198,10 +203,24 @@ describe('flujos de eCampus, con páginas locales que imitan el portal', { timeo
     expect(area).toContain('title="Xxxxxxx" aria-label="Xxxxxxx xx Xxxxxxx">Xxxxxxx</a></div>');
   });
 
-  it.each(['T4-03', 'T4-04', 'T4-05'])('espera a que cargue el índice del curso en %s', (id) => {
-    const { html } = recorrido.estados.find(({ paso }) => paso === id)!;
-    expect(html).toMatch(/<nav id="courseindex"><a href="\/course\/view\.php\?id=0+#sectionid-1">/);
-    expect(html).not.toContain('loading-placeholder-content');
+  it.each(['T4-03', 'T4-04', 'T4-05', 'T5-02'])(
+    'espera a que cargue el índice del curso en %s',
+    (id) => {
+      const { html } = recorrido.estados.find(({ paso }) => paso === id)!;
+      expect(html).toMatch(
+        /<nav id="courseindex"><a href="\/course\/view\.php\?id=0+#sectionid-1">/,
+      );
+      expect(html).not.toContain('loading-placeholder-content');
+    },
+  );
+
+  it.each([
+    ['T4-03', /<a data-anchor="true" href="#module-7">/],
+    ['T4-04', /<a data-anchor="true" href="\/course\/view\.php\?id=0+#module-7">/],
+    ['T4-05', /<a data-anchor="true" href="\/course\/view\.php\?id=0+#module-7">/],
+    ['T5-02', /<a data-anchor="true" href="\/course\/view\.php\?id=0+#module-7">/],
+  ])('espera los enlaces definitivos del índice del curso en %s', (id, enlace) => {
+    expect(recorrido.estados.find(({ paso }) => paso === id)!.html).toMatch(enlace);
   });
 
   it.each(['T4-05', 'T5-02'])('enmascara los enlaces y las imágenes del contenido de %s', (id) => {

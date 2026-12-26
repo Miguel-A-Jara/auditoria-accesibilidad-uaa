@@ -18,6 +18,7 @@ export interface EstadoLocal {
   paso: string;
   conSesion: boolean;
   html: string;
+  camposEscritos: string[];
   componentes: number;
   prohibidosAccionados: string[];
   prohibidosPresentes: number;
@@ -70,10 +71,14 @@ export async function recorrerEnLocal(
     await anonimo.anonimizar(pagina);
     const html = await pagina.content();
     await restaurar();
+    const camposEscritos = await pagina
+      .locator('input')
+      .evaluateAll((campos) => campos.map((campo) => (campo as HTMLInputElement).value));
     estados.push({
       paso: paso.id,
       conSesion,
       html,
+      camposEscritos: camposEscritos.filter(Boolean),
       componentes: await contarComponentes(pagina, paso),
       ...(await probarProhibidos(pagina, paso)),
     });

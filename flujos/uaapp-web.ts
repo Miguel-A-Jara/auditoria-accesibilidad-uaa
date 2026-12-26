@@ -3,8 +3,15 @@ import type { AnonimizacionDeclarada, Flujo, SesionDeclarada } from '../src/tipo
 const UAAPP = 'https://app.uaa.edu.py:8046/uaapp';
 const NOTICIAS_DEL_INICIO = 'app-home app-noticias ion-card img';
 const TARJETA_DE_LA_CARRERA = 'app-carrera ion-card.booking-form';
+const PANTALLA_LISTA = [
+  'body:not(:has(ion-loading))',
+  'ion-router-outlet:not([aria-hidden="true"])' +
+    ':not(:has(> .ion-page:not(.ion-page-hidden) ~ .ion-page:not(.ion-page-hidden)))',
+].join(' ');
 const CERRAR_SESION =
   'ion-router-outlet > :not(.ion-page-hidden) app-header ion-button:has(> ion-icon[name="log-out-sharp"])';
+
+const enPantallaLista = (selector: string) => `${PANTALLA_LISTA} ${selector}`;
 
 export const sesion = {
   portal: 'uaapp-web',
@@ -110,19 +117,21 @@ export const flujos = [
         id: 'T7-01',
         descripcion: 'Inicio, la pantalla que se abre al iniciar sesión, con el panel de noticias',
         accion: { tipo: 'iniciarSesion' },
-        esperar: { selector: NOTICIAS_DEL_INICIO },
+        esperar: { selector: enPantallaLista(NOTICIAS_DEL_INICIO) },
       },
       {
         id: 'T7-02',
         descripcion: 'Horario de clases y aula',
         accion: { tipo: 'navegar', direccion: `${UAAPP}/horarioclases` },
-        esperar: { selector: 'app-horarioclases .main-content ion-card' },
+        esperar: { selector: enPantallaLista('app-horarioclases .main-content span b') },
       },
       {
         id: 'T7-03',
         descripcion: 'Mis cursos',
         accion: { tipo: 'navegar', direccion: `${UAAPP}/miscursos` },
-        esperar: { selector: 'app-miscursos .content-container ion-card' },
+        esperar: {
+          selector: enPantallaLista('app-miscursos .content-container ion-card-header ion-label'),
+        },
       },
       {
         id: 'T7-04',
@@ -133,7 +142,9 @@ export const flujos = [
           posicion: 1,
           motivo: 'la flecha de la tarjeta es un icono sin nombre accesible',
         },
-        esperar: { selector: 'app-miscursos .content-container ion-card-content strong' },
+        esperar: {
+          selector: enPantallaLista('app-miscursos .content-container ion-card-content strong'),
+        },
         controlesProhibidos: ['Participantes'],
       },
     ],
@@ -149,14 +160,14 @@ export const flujos = [
         id: 'T8-01',
         descripcion: 'Inscripciones, con la carrera del alumno',
         accion: { tipo: 'navegar', direccion: `${UAAPP}/carrera` },
-        esperar: { selector: TARJETA_DE_LA_CARRERA },
+        esperar: { selector: enPantallaLista(TARJETA_DE_LA_CARRERA) },
         controlesProhibidos: [{ patron: 'Agregar Matr[ií]cula' }, 'Nueva Carrera'],
       },
       {
         id: 'T8-02',
         descripcion: 'Malla curricular',
         accion: { tipo: 'clic', rol: 'button', nombre: 'Agregar Inscripción' },
-        esperar: { selector: 'app-mallacurricular ion-col.info ion-button' },
+        esperar: { selector: enPantallaLista('app-mallacurricular ion-col.info ion-button') },
         controlesProhibidos: ['Otras Materias'],
       },
       {
@@ -168,7 +179,9 @@ export const flujos = [
           posicion: 1,
           motivo: 'el botón «+» de cada materia no tiene nombre accesible',
         },
-        esperar: { selector: 'app-convocatoriacursos .content-container ion-card' },
+        esperar: {
+          selector: enPantallaLista('app-convocatoriacursos .content-container ion-card'),
+        },
       },
       {
         id: 'T8-04',
@@ -180,7 +193,9 @@ export const flujos = [
           posicion: 1,
           motivo: 'cada curso tiene un botón con el mismo nombre, «Agregar»',
         },
-        esperar: { selector: 'app-detalleconvocatoriacurso ion-card-content ion-text' },
+        esperar: {
+          selector: enPantallaLista('app-detalleconvocatoriacurso ion-card-content ion-text'),
+        },
         controlesProhibidos: ['INSCRIBIRME'],
       },
       {
@@ -188,10 +203,10 @@ export const flujos = [
         descripcion: 'Inscripciones agregadas, sin guardar',
         accionesSinAuditar: [
           { tipo: 'navegar', direccion: `${UAAPP}/carrera` },
-          { tipo: 'esperar', selector: TARJETA_DE_LA_CARRERA },
+          { tipo: 'esperar', selector: enPantallaLista(TARJETA_DE_LA_CARRERA) },
         ],
         accion: { tipo: 'clic', rol: 'button', patron: String.raw`Ver Inscripciones \d+` },
-        esperar: { selector: 'app-inscripciones .main-content ion-row' },
+        esperar: { selector: enPantallaLista('app-inscripciones .main-content ion-row') },
         controlesProhibidos: [
           { patron: 'Agregar Matr[ií]cula' },
           'Nueva Carrera',
@@ -213,13 +228,17 @@ export const flujos = [
         id: 'T9-01',
         descripcion: 'Estado de cuenta',
         accion: { tipo: 'navegar', direccion: `${UAAPP}/estadocuenta` },
-        esperar: { selector: 'app-estadocuenta ion-row.row:not(.title) ion-col.col' },
+        esperar: {
+          selector: enPantallaLista(
+            'app-estadocuenta ion-row.row:not(.title) ion-col.col:not(:has(ion-skeleton-text))',
+          ),
+        },
       },
       {
         id: 'T9-02',
         descripcion: 'Vencimientos y cuotas',
         accion: { tipo: 'navegar', direccion: `${UAAPP}/vencimientocuota` },
-        esperar: { selector: 'app-vencimientocuota ion-row.header' },
+        esperar: { selector: enPantallaLista('app-vencimientocuota ion-row.header') },
       },
     ],
   },
@@ -234,19 +253,19 @@ export const flujos = [
         id: 'T10-01',
         descripcion: 'Tipos de solicitud',
         accion: { tipo: 'navegar', direccion: `${UAAPP}/solicitudes` },
-        esperar: { selector: 'app-solicitudes ion-list ion-item' },
+        esperar: { selector: enPantallaLista('app-solicitudes ion-list ion-item') },
       },
       {
         id: 'T10-02',
         descripcion: 'Solicitudes de examen extraordinario del semestre',
         accion: { tipo: 'clic', rol: 'button', nombre: 'Examen Extraordinario' },
-        esperar: { selector: 'app-examenes-extraordinario .label_sin_registro' },
+        esperar: { selector: enPantallaLista('app-examenes-extraordinario .label_sin_registro') },
       },
       {
         id: 'T10-03',
         descripcion: 'Solicitud, paso 1 de 3: elección del curso',
         accion: { tipo: 'clic', rol: 'button', nombre: 'Agregar solicitud' },
-        esperar: { selector: 'app-examen-extraordinario ion-radio' },
+        esperar: { selector: enPantallaLista('app-examen-extraordinario ion-radio') },
       },
       {
         id: 'T10-04',
@@ -260,7 +279,7 @@ export const flujos = [
           },
         ],
         accion: { tipo: 'clic', rol: 'button', nombre: 'Siguiente' },
-        esperar: { selector: 'app-examen-extraordinario-parcial ion-radio' },
+        esperar: { selector: enPantallaLista('app-examen-extraordinario-parcial ion-radio') },
       },
       {
         id: 'T10-05',
@@ -274,7 +293,11 @@ export const flujos = [
           },
         ],
         accion: { tipo: 'clic', rol: 'button', nombre: 'Siguiente' },
-        esperar: { selector: 'app-examen-extraordinario-confirmacion ion-card-content ion-item' },
+        esperar: {
+          selector: enPantallaLista(
+            'app-examen-extraordinario-confirmacion ion-card-content ion-item',
+          ),
+        },
         ultimoPermitido: true,
       },
     ],

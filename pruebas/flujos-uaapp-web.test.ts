@@ -85,7 +85,8 @@ const PANTALLAS: Record<string, [etiqueta: string, contenido: string]> = {
   ],
   estadocuenta: [
     'app-estadocuenta',
-    `<ion-row class="row title"><ion-col class="col">Débito</ion-col></ion-row><div data-tarda></div>`,
+    `<ion-row class="row title"><ion-col class="col">Débito</ion-col></ion-row>
+    <ion-row class="row" data-tarda><ion-col class="col"><ion-skeleton-text>…</ion-skeleton-text></ion-col></ion-row>`,
   ],
   vencimientocuota: ['app-vencimientocuota', '<ion-row class="header">Saldo</ion-row>'],
   solicitudes: [
@@ -114,17 +115,29 @@ function preparar({ pantallas, persona, movimiento }: Record<string, unknown>): 
   const todas = pantallas as typeof PANTALLAS;
   const salida = document.querySelector('ion-router-outlet')!;
   const abrir = (nombre: string) => {
-    for (const anterior of salida.children) {
-      anterior.classList.add('ion-page-hidden');
-      anterior.setAttribute('aria-hidden', 'true');
-    }
+    const anteriores = [...salida.children];
+    const aviso = document.createElement('ion-loading');
+    aviso.textContent = 'Cargando';
+    document.body.append(aviso);
+    salida.setAttribute('aria-hidden', 'true');
+    setTimeout(() => {
+      aviso.remove();
+      salida.removeAttribute('aria-hidden');
+    }, 200);
+    setTimeout(() => {
+      for (const anterior of anteriores) {
+        anterior.classList.add('ion-page-hidden');
+        anterior.setAttribute('aria-hidden', 'true');
+      }
+    }, 400);
     const [etiqueta, contenido] = todas[nombre]!;
     const pantalla = document.createElement(etiqueta);
+    pantalla.className = 'ion-page';
     pantalla.innerHTML = `${localStorage.getItem('token') ? '<app-header><ion-button data-sale><ion-icon name="log-out-sharp"></ion-icon></ion-button></app-header>' : ''}${contenido}`;
     salida.append(pantalla);
     history.pushState(null, '', `/uaapp/${nombre}`);
     const tarda = pantalla.querySelector('[data-tarda]');
-    if (tarda) setTimeout(() => (tarda.outerHTML = movimiento as string), 300);
+    if (tarda) setTimeout(() => (tarda.outerHTML = movimiento as string), 600);
   };
   document.addEventListener('click', ({ target }) => {
     const pulsado = (target as Element).closest('[data-abre], [data-entra], [data-sale], ion-icon');
@@ -215,6 +228,16 @@ describe(
       }
       const resumen = recorrido.estados.at(-1)!.html;
       expect(/<app-examen-extraordinario [^>]*ion-page-hidden/.test(resumen)).toBe(true);
+    });
+
+    it('audita cada pantalla sin aviso de carga, sin relleno y sin la pantalla anterior a la vista', () => {
+      for (const { paso, conSesion, html } of recorrido.estados) {
+        if (!conSesion) continue;
+        expect(/<ion-loading|<ion-skeleton-text/.test(html), paso).toBe(false);
+        const pantallas = html.match(/<app-[a-z-]+ [^>]*class="ion-page[^>]*>/g) ?? [];
+        const visibles = pantallas.filter((pantalla) => !pantalla.includes('ion-page-hidden'));
+        expect(visibles, paso).toHaveLength(1);
+      }
     });
 
     it('conserva el color de las filas de la malla', () => {

@@ -40,3 +40,4 @@ Un ADR aceptado no se reescribe. Si una decisión cambia, se escribe un ADR nuev
 | [0032](0032-ajustes-de-ecampus.md) | Las zonas y la espera de eCampus se ajustan a lo que encontró la primera ejecución | Aceptada |
 | [0033](0033-colores-de-la-malla.md) | T8-02 conserva los colores de las filas de la malla | Aceptada |
 | [0034](0034-espera-cualquier-elemento-visible.md) | Un paso está listo cuando cualquier elemento que coincide es visible | Aceptada |
+| [0035](0035-pantalla-lista-en-la-uaapp-web.md) | Los pasos con sesión de la UAApp web esperan a que la pantalla esté lista | Aceptada |

@@ -4,6 +4,8 @@ const TARJETAS_DE_CURSOS = '[data-region=courses-view] [data-region=course-conte
 const LINEA_DE_TIEMPO_CARGANDO =
   '.block_timeline .tab-pane.active [data-region="event-list-loading-placeholder"]:not(.hidden)';
 const ACTIVIDADES_DE_LA_LINEA = '.block_timeline [data-region="event-list-content"]';
+const INDICE_DEL_CURSO_CARGADO =
+  'body:not(:has(#courseindex [data-region="loading-placeholder-content"]))';
 const CAMBIAN_EL_AVANCE = [
   { selector: '[data-action=toggle-manual-completion]' },
   { patron: String.raw`.*Presione para deshacer\.` },
@@ -177,14 +179,16 @@ export const flujos = [
         id: 'T4-03',
         descripcion: 'Página del curso, con el enlace al programa de la materia',
         accion: { tipo: 'navegar', direccion: 'https://e.uaa.edu.py/course/view.php?id={curso}' },
-        esperar: { selector: '#section-0 li.activity a.aalink' },
+        esperar: { selector: `${INDICE_DEL_CURSO_CARGADO} #section-0 li.activity a.aalink` },
         controlesProhibidos: [...CAMBIAN_EL_AVANCE, 'Programa de la Materia Archivo'],
       },
       {
         id: 'T4-04',
         descripcion: 'Listado de avisos del curso',
         accion: { tipo: 'clic', rol: 'link', nombre: 'Avisos Foro' },
-        esperar: { selector: 'table.discussion-list tr.discussion .topic a' },
+        esperar: {
+          selector: `${INDICE_DEL_CURSO_CARGADO} table.discussion-list tr.discussion .topic a`,
+        },
         controlesProhibidos: ['Marcar como favorita esta discusión'],
       },
       {
@@ -196,7 +200,9 @@ export const flujos = [
           posicion: 1,
           motivo: 'el nombre del enlace es el título del aviso, que cambia con cada curso',
         },
-        esperar: { selector: 'article.forum-post-container .post-content-container' },
+        esperar: {
+          selector: `${INDICE_DEL_CURSO_CARGADO} article.forum-post-container .post-content-container`,
+        },
         controlesProhibidos: ['Activar el menú de discusión'],
       },
     ],

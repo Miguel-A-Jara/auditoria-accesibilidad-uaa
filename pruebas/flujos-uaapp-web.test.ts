@@ -80,22 +80,30 @@ const PANTALLAS: Record<string, [etiqueta: string, contenido: string]> = {
   ],
   inscripciones: [
     'app-inscripciones',
-    `<div class="main-content"><ion-row>Lunes</ion-row><button role="tab" data-prohibido="por-confirmar">Por Confirmar 1</button>
-    ${boton('Guardar', 'data-prohibido="guardar"')}${boton('Cancelar', 'data-prohibido="cancelar"')}</div>`,
+    `<button role="tab" data-prohibido="por-confirmar">Por Confirmar 1</button>
+    ${boton('Guardar', 'data-prohibido="guardar"')}${boton('Cancelar', 'data-prohibido="cancelar"')}
+    <div class="main-content"><div><ion-card><ion-grid><ion-row><ion-col>L</ion-col><ion-col><ion-badge>0</ion-badge></ion-col></ion-row></ion-grid></ion-card></div>
+      <div></div><ion-card><ion-list class="accordion-list"><ion-item class="section">RESUMEN</ion-item></ion-list></ion-card>
+      <app-contrato></app-contrato></div>`,
   ],
   estadocuenta: [
     'app-estadocuenta',
     `<ion-row class="row title"><ion-col class="col">Débito</ion-col></ion-row>
+    <ion-row class="row"><ion-col class="col">${PRIVADO}</ion-col></ion-row>
     <ion-row class="row" data-tarda><ion-col class="col"><ion-skeleton-text>…</ion-skeleton-text></ion-col></ion-row>`,
   ],
-  vencimientocuota: ['app-vencimientocuota', '<ion-row class="header">Saldo</ion-row>'],
+  vencimientocuota: [
+    'app-vencimientocuota',
+    '<div class="main-content"><div><ion-grid><ion-row class="header">Saldo</ion-row></ion-grid></div></div>',
+  ],
   solicitudes: [
     'app-solicitudes',
     `<ion-list><ion-item data-abre="examenes"><button>Examen Extraordinario</button></ion-item></ion-list>`,
   ],
   examenes: [
     'app-examenes-extraordinario',
-    `<p class="label_sin_registro">¡No tiene solicitudes!</p>${boton('Agregar solicitud', 'data-abre="examen"')}`,
+    `<div class="main-content"><div><ion-grid></ion-grid><ion-card><ion-label class="label_sin_registro">¡No tiene solicitudes!</ion-label></ion-card></div></div>
+    ${boton('Agregar solicitud', 'data-abre="examen"')}`,
   ],
   examen: [
     'app-examen-extraordinario',
@@ -162,20 +170,21 @@ function preparar({ pantallas, persona, movimiento }: Record<string, unknown>): 
   abrir(location.pathname.split('/').at(-1)!);
 }
 
-const DATOS = Buffer.from(
-  JSON.stringify({
-    pantallas: PANTALLAS,
-    persona: PERSONA,
-    movimiento: `<ion-row class="row"><ion-col class="col">${PRIVADO} ${NUMERO_PRIVADO}</ion-col></ion-row>`,
-  }),
-).toString('base64');
-
-const APLICACION = `<title>UAApp</title><style>
+const armarAplicacion = (cambios: typeof PANTALLAS = {}) => {
+  const datos = Buffer.from(
+    JSON.stringify({
+      pantallas: { ...PANTALLAS, ...cambios },
+      persona: PERSONA,
+      movimiento: `<ion-row class="row"><ion-col class="col">${PRIVADO} ${NUMERO_PRIVADO}</ion-col></ion-row>`,
+    }),
+  ).toString('base64');
+  return `<title>UAApp</title><style>
     .ion-page-hidden { display: none !important }
     ion-button, ion-radio, ion-icon, button { display: inline-block; min-width: 12px; min-height: 12px }
   </style><ion-router-outlet></ion-router-outlet>
   <script>(${preparar.toString()})(JSON.parse(new TextDecoder().decode(
-    Uint8Array.from(atob('${DATOS}'), (letra) => letra.charCodeAt(0)))));</script>`;
+    Uint8Array.from(atob('${datos}'), (letra) => letra.charCodeAt(0)))));</script>`;
+};
 
 const SOPORTE =
   '<form class="needs-validation"><input name="nombre"><button data-prohibido="enviar">Enviar</button></form>';
@@ -187,15 +196,21 @@ describe(
     let navegador: Browser;
     let recorrido: RecorridoLocal;
 
-    beforeAll(async () => {
-      navegador = await chromium.launch({ channel: 'chromium' });
-      recorrido = await recorrerEnLocal(navegador, uaapp, ({ pathname }) =>
+    const recorrer = (codigos: string[], cambios?: typeof PANTALLAS) => {
+      const aplicacion = armarAplicacion(cambios);
+      const flujos = uaapp.flujos.filter(({ codigo }) => codigos.includes(codigo));
+      return recorrerEnLocal(navegador, { ...uaapp, flujos }, ({ pathname }) =>
         pathname.startsWith('/uaapp/')
-          ? APLICACION
+          ? aplicacion
           : pathname === '/infouaapp/Home/Soporte'
             ? SOPORTE
             : undefined,
       );
+    };
+
+    beforeAll(async () => {
+      navegador = await chromium.launch({ channel: 'chromium' });
+      recorrido = await recorrer(['T6', 'T7', 'T8', 'T9', 'T10']);
     }, 60_000);
 
     afterAll(async () => {
@@ -238,6 +253,39 @@ describe(
         const visibles = pantallas.filter((pantalla) => !pantalla.includes('ion-page-hidden'));
         expect(visibles, paso).toHaveLength(1);
       }
+    });
+
+    it.concurrent.each([
+      [
+        'T9',
+        'vencimientocuota',
+        '</ion-row></ion-grid>',
+        `</ion-row><ion-row>${NUMERO_PRIVADO}</ion-row></ion-grid>`,
+      ],
+      ['T8', 'inscripciones', '<div></div>', `<div><p>${PRIVADO}</p></div>`],
+      ['T8', 'inscripciones', '</app-contrato>', `<p>${PRIVADO}</p></app-contrato>`],
+      ['T8', 'inscripciones', '<ion-badge>0</ion-badge>', `<span>${PRIVADO}</span>`],
+    ])('%s se detiene si «%s» muestra datos sin zona', async (flujo, nombre, vacio, conDatos) => {
+      const [etiqueta, contenido] = PANTALLAS[nombre]!;
+      const cambiado = contenido.replace(vacio, conDatos);
+      expect(cambiado).not.toBe(contenido);
+      const error = await recorrer([flujo], { [nombre]: [etiqueta, cambiado] }).then(
+        () => 'terminó',
+        String,
+      );
+      expect(error).toContain('muestra contenido que ninguna zona cubre');
+      expect(error).not.toContain(PRIVADO);
+    });
+
+    it('recorre T10 y enmascara las solicitudes si el semestre tiene alguna', async () => {
+      const [etiqueta, contenido] = PANTALLAS.examenes!;
+      const conSolicitud = contenido
+        .replace('<ion-grid></ion-grid>', `<ion-grid><ion-row>${PRIVADO}</ion-row></ion-grid>`)
+        .replace(/<ion-card>.*<\/ion-card>/, `<ion-item>${NUMERO_PRIVADO}</ion-item>`);
+      const { estados } = await recorrer(['T10'], { examenes: [etiqueta, conSolicitud] });
+      expect(estados.map(({ paso }) => paso)).toHaveLength(5);
+      expect(estados[1]!.html).toContain('<ion-row>Xxxxxxx</ion-row>');
+      expect(estados[1]!.html).toContain('<ion-item>0000</ion-item>');
     });
 
     it('conserva el color de las filas de la malla', () => {

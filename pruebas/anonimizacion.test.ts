@@ -118,6 +118,11 @@ describe('validarAnonimizacion', () => {
 
   it.each<[string, AnonimizacionDeclarada, string]>([
     ['un selector vacío', declarar({ selector: ' ' }), '«selector» vacío'],
+    [
+      'contenido sin zona con el selector vacío',
+      { ...declarar({}), contenidoSinZona: [' '] },
+      'contenido sin zona con el selector vacío',
+    ],
     ['una zona que no enmascara nada', declarar({ texto: false }), 'no dice qué se enmascara'],
     ['un identificador de elemento', declarar({ atributos: ['id'] }), 'no puede enmascarar «id»'],
     ['una imagen como atributo', declarar({ atributos: ['src'] }), 'no puede enmascarar «src»'],

@@ -323,6 +323,7 @@ export type Campo =
 export interface AnonimizacionDeclarada {
   portal: Portal;
   zonas: ZonaPersonal[];         // se aplican todas en cada captura del portal
+  contenidoSinZona?: string[];   // selectores de datos sin zona conocida: si aparecen, el paso falla y no se guarda
   valores?: ValorDeclarado[];    // obligatorio si el portal tiene flujos con sesion
 }
 
@@ -362,6 +363,8 @@ Cada archivo de `flujos/` corresponde a un portal y puede exportar `flujos`, `se
 > La espera de `esperar.selector` se cumple con cualquier elemento visible que coincida, no con el primero del documento. Motivo en el ADR 0034.
 >
 > Quedan declarados T3 a T11, salvo T11-04, que necesita una cuota pendiente, y las zonas de T2-02. Los pasos de T1 y T2 no cambian.
+
+> **Nota del 26/12/2026 (T-08, revisión de los flujos).** `AnonimizacionDeclarada` agrega `contenidoSinZona`, opcional: la usan T8-05 y T9-02, que se relevaron sin datos. Los valores de la sesión solo se buscan en los portales con flujos con sesión. Motivo en los ADR 0038 y 0041.
 
 Para T-02, `flujos/sitio-institucional.ts` declara solo esto:
 

@@ -11,6 +11,7 @@ const PANTALLA_LISTA = [
 const CERRAR_SESION =
   'ion-router-outlet > :not(.ion-page-hidden) app-header ion-button:has(> ion-icon[name="log-out-sharp"])';
 
+const sinRelleno = (pantalla: string) => `${pantalla}:not(:has(ion-skeleton-text))`;
 const enPantallaLista = (selector: string) => `${PANTALLA_LISTA} ${selector}`;
 
 export const sesion = {
@@ -56,6 +57,7 @@ const ZONAS_DE_TEXTO = [
   'app-detalleconvocatoriacurso .main-content ion-item > ion-text',
   'app-detalleconvocatoriacurso .main-content ion-item ion-label.ion-text-end',
   'app-estadocuenta ion-row.row:not(.title) ion-col.col',
+  'app-examenes-extraordinario .main-content > * > :not(:has(.label_sin_registro))',
   'app-examen-extraordinario ion-card-subtitle ion-label',
   'app-examen-extraordinario ion-card-content .label-horarios p',
   'app-examen-extraordinario ion-card-content ion-label.lista:not(.label-horarios)',
@@ -64,9 +66,20 @@ const ZONAS_DE_TEXTO = [
   'app-examen-extraordinario-confirmacion ion-card-content ion-label.lista:not(.label-horarios)',
 ];
 
+const CONTENIDO_SIN_ZONA = [
+  'app-inscripciones .main-content > div:first-child > :not(:first-child)',
+  'app-inscripciones .main-content > div:not(:first-child) > *',
+  'app-inscripciones .main-content ion-grid ion-col > :not(ion-badge)',
+  'app-inscripciones .accordion-list > :not(ion-item.section)',
+  'app-inscripciones app-contrato > *',
+  'app-vencimientocuota .main-content > div > :not(ion-grid)',
+  'app-vencimientocuota .main-content ion-grid > :not(ion-row.header)',
+];
+
 export const anonimizacion = {
   portal: 'uaapp-web',
   zonas: ZONAS_DE_TEXTO.map((selector) => ({ selector, texto: true })),
+  contenidoSinZona: CONTENIDO_SIN_ZONA,
   valores: [
     { dato: 'nombre', almacenamiento: 'username' },
     { dato: 'identificador', almacenamiento: 'id_alumno' },
@@ -230,7 +243,7 @@ export const flujos = [
         accion: { tipo: 'navegar', direccion: `${UAAPP}/estadocuenta` },
         esperar: {
           selector: enPantallaLista(
-            'app-estadocuenta ion-row.row:not(.title) ion-col.col:not(:has(ion-skeleton-text))',
+            `${sinRelleno('app-estadocuenta')} ion-row.row:not(.title) ion-col.col`,
           ),
         },
       },
@@ -238,7 +251,9 @@ export const flujos = [
         id: 'T9-02',
         descripcion: 'Vencimientos y cuotas',
         accion: { tipo: 'navegar', direccion: `${UAAPP}/vencimientocuota` },
-        esperar: { selector: enPantallaLista('app-vencimientocuota ion-row.header') },
+        esperar: {
+          selector: enPantallaLista(`${sinRelleno('app-vencimientocuota')} ion-row.header`),
+        },
       },
     ],
   },
@@ -259,7 +274,11 @@ export const flujos = [
         id: 'T10-02',
         descripcion: 'Solicitudes de examen extraordinario del semestre',
         accion: { tipo: 'clic', rol: 'button', nombre: 'Examen Extraordinario' },
-        esperar: { selector: enPantallaLista('app-examenes-extraordinario .label_sin_registro') },
+        esperar: {
+          selector: enPantallaLista(
+            `${sinRelleno('app-examenes-extraordinario')} ion-button:has-text("Agregar solicitud")`,
+          ),
+        },
       },
       {
         id: 'T10-03',

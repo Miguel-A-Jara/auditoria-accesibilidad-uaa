@@ -1,6 +1,8 @@
+import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
-import { createInterface } from 'node:readline/promises';
+import { createInterface } from 'node:readline';
 import { Writable } from 'node:stream';
+import { setTimeout as esperar } from 'node:timers/promises';
 import { parseEnv } from 'node:util';
 import { z } from 'zod';
 
@@ -18,6 +20,8 @@ const PREGUNTAS: Record<Variable, { texto: string; oculta: boolean }> = {
   UAA_CONTRASENA: { texto: 'Contraseña de los portales (no se muestra)', oculta: true },
   UAA_CURSO_ID: { texto: 'Número del curso de eCampus', oculta: false },
 };
+
+const ESPERA_DE_LO_PEGADO = 50;
 
 export type Variable = keyof z.infer<typeof ESQUEMA>;
 export type Configuracion = Partial<z.infer<typeof ESQUEMA>>;
@@ -92,16 +96,18 @@ async function preguntar(
   faltantes: Variable[],
   { entrada, salida }: Terminal,
 ): Promise<Partial<Record<Variable, string>>> {
-  let oculta = false;
+  let mostrar = false;
   const eco = new Writable({
     write(trozo, _codificacion, listo) {
-      if (!oculta) salida.write(trozo);
+      if (mostrar) salida.write(trozo);
       listo();
     },
   });
   const cancelacion = new AbortController();
+  const { signal } = cancelacion;
   const lector = createInterface({ input: entrada, output: eco, terminal: true, historySize: 0 });
   lector.once('close', () => cancelacion.abort());
+  lector.on('line', () => (mostrar = false));
 
   salida.write(
     'Faltan datos en el archivo .env. Se usan solo en esta ejecución y no se guardan.\n',
@@ -109,12 +115,17 @@ async function preguntar(
   const respuestas: Partial<Record<Variable, string>> = {};
   try {
     for (const variable of faltantes) {
-      const { texto, oculta: esSecreta } = PREGUNTAS[variable];
-      const respuesta = lector.question(`${texto}: `, { signal: cancelacion.signal });
-      oculta = esSecreta;
-      respuestas[variable] = await respuesta;
-      oculta = false;
-      if (esSecreta) salida.write('\n');
+      const { texto, oculta } = PREGUNTAS[variable];
+      await esperar(ESPERA_DE_LO_PEGADO, undefined, { signal });
+      lector.write(null, { ctrl: true, name: 'u' });
+
+      const respuesta = once(lector, 'line', { signal }) as Promise<[string]>;
+      mostrar = true;
+      lector.setPrompt(`${texto}: `);
+      lector.prompt();
+      mostrar = !oculta;
+      [respuestas[variable]] = await respuesta;
+      if (oculta) salida.write('\n');
     }
   } catch {
     salida.write('\n');

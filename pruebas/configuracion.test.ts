@@ -89,6 +89,18 @@ describe('leerConfiguracion', () => {
     expect(leer()).not.toContain('Número del curso');
   });
 
+  it('no muestra lo que sobra al pegar varias líneas ni lo usa como respuesta', async () => {
+    const { terminal: interactiva, contestar, leer } = crearTerminal(true);
+    const lectura = leerConfiguracion(TODAS, archivo, interactiva, {});
+    await contestar('Usuario de los portales: ', 'alumno-falso\rclave-pegada\rclave-pe');
+    await contestar('(no se muestra): ', 'clave-secreta\rclave-secreta\rclave-se');
+    await contestar('Número del curso de eCampus: ', '987654\r');
+    expect(await lectura).toEqual({ ...VALORES, UAA_CONTRASENA: 'clave-secreta' });
+    expect(leer()).toContain('alumno-falso');
+    expect(leer()).toContain('987654');
+    expect(leer()).not.toContain('clave');
+  });
+
   it.each([
     ['se pulsa Ctrl+C', (entrada: PassThrough) => entrada.write('\u0003')],
     ['se cierra la entrada', (entrada: PassThrough) => entrada.end()],

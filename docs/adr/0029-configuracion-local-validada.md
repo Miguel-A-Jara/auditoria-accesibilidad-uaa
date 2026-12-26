@@ -16,7 +16,7 @@ Un mensaje de error puede mostrarlos sin que el código lo pida. Se comprobó co
 - `.env.example` nombra las tres, sin valores, y se sube al repositorio. Es la única excepción a `.env*` en `.gitignore` y en el gancho (ADR 0004). Una prueba falla si le falta una variable o si tiene un valor.
 - Se validan con zod 4.6.7, fijada de forma exacta. Los mensajes nombran la variable y el problema, no el valor.
 - Solo se exigen las que usan los flujos elegidos. T1 y T2 no necesitan ninguna.
-- Si falta alguna y la terminal es interactiva, se piden todas antes de empezar, con la contraseña oculta. Si no lo es, la ejecución termina con error sin esperar.
+- Si falta alguna y la terminal es interactiva, se piden todas antes de empezar, con la contraseña oculta. Lo escrito se muestra solo mientras hay una pregunta que no es secreta. Si se pegan varias líneas juntas, vale la primera y el resto se descarta sin mostrarse. Si no lo es, la ejecución termina con error sin esperar.
 - Los valores viven solo en memoria. Los del archivo no se copian a `process.env`, que heredaría el navegador.
 - Los flujos escriben `{curso}` en la dirección. El valor se pone justo antes de navegar, así que lo que se registra y se muestra conserva el marcador. Otro marcador es un error.
 - Los mensajes se protegen dos veces: si falla al completar un campo, la herramienta descarta el error de Playwright y escribe uno propio; y antes de mostrar cualquier error de la ejecución, reemplaza cada valor por el nombre de su variable, también si está codificado en una dirección.

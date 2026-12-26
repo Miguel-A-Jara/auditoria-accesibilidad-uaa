@@ -4,7 +4,7 @@ Herramienta de línea de comandos que audita la accesibilidad de los portales es
 
 Es el artefacto del Trabajo de Grado de Miguel Ángel Jara Acuña, Licenciatura en Ciencias Informáticas.
 
-**Estado actual:** recorre y audita los flujos del sitio institucional (T1 y T2) y de eCampus (T3 a T5). Ya puede iniciar y cerrar sesión en la UAApp web y el portal de pagos, pero sus flujos todavía no están declarados. Los indicadores, la propuesta de correcciones y el informe están declarados, pero sin implementar.
+**Estado actual:** recorre y audita los flujos del sitio institucional (T1 y T2), de eCampus (T3 a T5) y de la UAApp web (T6 a T10). Ya puede iniciar y cerrar sesión en el portal de pagos, pero su flujo todavía no está declarado. Los indicadores, la propuesta de correcciones y el informe están declarados, pero sin implementar.
 
 La herramienta solo lee: no realiza acciones que modifiquen datos en los portales.
 
@@ -46,6 +46,11 @@ pnpm auditar --todos
 | `T3`  | Portada de eCampus, inicio de sesión y recuperación de la contraseña, sin enviar los formularios    |
 | `T4`  | Mis cursos, área personal, un curso, sus avisos y el más antiguo de ellos, sin abrir el material    |
 | `T5`  | Resumen de calificaciones, detalle de un curso y calendario mensual                                 |
+| `T6`  | Inicio de sesión de la UAApp web, ayuda y formulario de soporte, sin enviarlo                       |
+| `T7`  | Inicio, horario de clases, mis cursos y detalle de un curso                                         |
+| `T8`  | Inscripción a una materia: carrera, malla, cursos, detalle e inscripciones, sin inscribirse         |
+| `T9`  | Estado de cuenta y vencimientos                                                                     |
+| `T10` | Solicitud de examen extraordinario, hasta el resumen, sin confirmarla                               |
 
 | Opción     | Qué hace                                                                                      | Valor por defecto |
 | ---------- | --------------------------------------------------------------------------------------------- | ----------------- |

@@ -1,0 +1,246 @@
+import { type Browser, chromium } from 'playwright';
+import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import * as uaapp from '../flujos/uaapp-web.ts';
+import { CREDENCIALES, CURSO } from './portal-falso.ts';
+import {
+  NUMERO_PRIVADO,
+  PRIVADO,
+  type RecorridoLocal,
+  recorrerEnLocal,
+} from './recorrido-local.ts';
+
+const PERSONA = {
+  username: 'Perengano, Zutano',
+  id_alumno: '48213',
+  token: 'cLaVeFaLsA',
+  nro_documento: '4821937',
+  email: 'zutano@correo.test',
+};
+const IMAGEN = '<img src="data:," width="9" height="9" alt="Noticia">';
+const boton = (nombre: string, atributos = '') =>
+  `<ion-button ${atributos}><button>${nombre}</button></ion-button>`;
+const SIGUIENTE = (destino: string) => boton('Siguiente', `data-abre="${destino}"`);
+const CURSO_CON_OPCION = `<ion-card><ion-card-subtitle><ion-label>${PRIVADO}</ion-label></ion-card-subtitle>
+  <ion-card-content><ion-label class="label-horarios lista"><p>${PRIVADO}</p></ion-label>
+  <ion-label class="lista">${PRIVADO}</ion-label></ion-card-content></ion-card>`;
+
+const PANTALLAS: Record<string, [etiqueta: string, contenido: string]> = {
+  login: [
+    'app-login',
+    `<input name="username"><input name="password" type="password">${boton('Iniciar Sesión', 'data-entra')}`,
+  ],
+  ayuda: ['app-ayuda', '<a href="/instructivo.pdf">Instructivo</a>'],
+  home: [
+    'app-home',
+    `<ion-label class="texto-usuario">${PRIVADO}</ion-label><ion-label class="custom-label">${PERSONA.username}</ion-label>
+    <app-noticias><ion-card>${IMAGEN}</ion-card></app-noticias>`,
+  ],
+  horarioclases: [
+    'app-horarioclases',
+    `<div class="main-content"><ion-card><h2><b>${NUMERO_PRIVADO}</b></h2><ion-row><ion-col><ion-text><span><b>${PRIVADO}</b></span>
+    <span>${PRIVADO}</span></ion-text></ion-col></ion-row><h5><b>${PRIVADO}</b></h5></ion-card></div>`,
+  ],
+  miscursos: [
+    'app-miscursos',
+    `<div class="content-container"><ion-card><ion-card-header><ion-label>${PRIVADO}</ion-label><ion-icon data-despliega></ion-icon></ion-card-header>
+    <ion-card-content hidden><ion-item><ion-label><strong>Profesor</strong></ion-label></ion-item>
+      <ion-item><ion-label>${PRIVADO}</ion-label></ion-item>${boton('Participantes', 'data-prohibido="participantes"')}</ion-card-content></ion-card></div>`,
+  ],
+  carrera: [
+    'app-carrera',
+    `<ion-card class="booking-form"><ion-card-title>${PRIVADO}</ion-card-title><ion-card-subtitle>${PRIVADO}</ion-card-subtitle>
+    <ion-col class="adult"><span>Promoción ${NUMERO_PRIVADO}</span></ion-col>
+    ${boton('Agregar Matricula', 'data-prohibido="matricula"')}${boton('Nueva Carrera', 'data-prohibido="carrera"')}
+    ${boton('Agregar Inscripción', 'data-abre="malla"')}${boton('Ver Inscripciones 1', 'data-abre="inscripciones"')}</ion-card>`,
+  ],
+  malla: [
+    'app-mallacurricular',
+    `<ion-card-title>${PRIVADO}</ion-card-title><ion-card-subtitle>${PRIVADO}</ion-card-subtitle>
+    <ion-card-content><ion-text>${NUMERO_PRIVADO}</ion-text></ion-card-content>${boton('Otras Materias', 'data-prohibido="otras"')}
+    <ion-row class="title"><ion-col>Materia</ion-col></ion-row>
+    <ion-row style="background: rgb(1, 2, 3)"><ion-col>1</ion-col><ion-col>Materia</ion-col><ion-col>4</ion-col><ion-col>${NUMERO_PRIVADO}</ion-col>
+      <ion-col class="info">${boton('', 'data-abre="cursos"')}</ion-col></ion-row>`,
+  ],
+  cursos: [
+    'app-convocatoriacursos',
+    `<div class="content-container">${[1, 2]
+      .map(
+        () => `<ion-card><ion-card-title>${PRIVADO}</ion-card-title><ion-card-content>
+      <ion-list><ion-item><ion-label>${PRIVADO}</ion-label></ion-item><ion-item><ion-label>Modalidad</ion-label></ion-item></ion-list></ion-card-content>
+      ${boton('Agregar', 'data-abre="detalle"')}</ion-card>`,
+      )
+      .join('')}</div>`,
+  ],
+  detalle: [
+    'app-detalleconvocatoriacurso',
+    `<div class="main-content"><ion-card-content><ion-item><ion-text>${PRIVADO}</ion-text></ion-item>
+    <ion-item><ion-label class="ion-text-end">${PRIVADO}</ion-label></ion-item></ion-card-content>
+    ${boton('INSCRIBIRME', 'data-prohibido="inscribirme"')}</div>`,
+  ],
+  inscripciones: [
+    'app-inscripciones',
+    `<div class="main-content"><ion-row>Lunes</ion-row><button role="tab" data-prohibido="por-confirmar">Por Confirmar 1</button>
+    ${boton('Guardar', 'data-prohibido="guardar"')}${boton('Cancelar', 'data-prohibido="cancelar"')}</div>`,
+  ],
+  estadocuenta: [
+    'app-estadocuenta',
+    `<ion-row class="row title"><ion-col class="col">Débito</ion-col></ion-row><div data-tarda></div>`,
+  ],
+  vencimientocuota: ['app-vencimientocuota', '<ion-row class="header">Saldo</ion-row>'],
+  solicitudes: [
+    'app-solicitudes',
+    `<ion-list><ion-item data-abre="examenes"><button>Examen Extraordinario</button></ion-item></ion-list>`,
+  ],
+  examenes: [
+    'app-examenes-extraordinario',
+    `<p class="label_sin_registro">¡No tiene solicitudes!</p>${boton('Agregar solicitud', 'data-abre="examen"')}`,
+  ],
+  examen: [
+    'app-examen-extraordinario',
+    `<ion-radio data-marca></ion-radio>${CURSO_CON_OPCION}${SIGUIENTE('parcial')}`,
+  ],
+  parcial: [
+    'app-examen-extraordinario-parcial',
+    `<ion-radio data-marca></ion-radio>1${SIGUIENTE('confirmacion')}`,
+  ],
+  confirmacion: [
+    'app-examen-extraordinario-confirmacion',
+    `${CURSO_CON_OPCION}<ion-card-content><ion-item>Arancel</ion-item></ion-card-content>${boton('Confirmar', 'data-prohibido="confirmar"')}`,
+  ],
+};
+
+function preparar({ pantallas, persona, movimiento }: Record<string, unknown>): void {
+  const todas = pantallas as typeof PANTALLAS;
+  const salida = document.querySelector('ion-router-outlet')!;
+  const abrir = (nombre: string) => {
+    for (const anterior of salida.children) {
+      anterior.classList.add('ion-page-hidden');
+      anterior.setAttribute('aria-hidden', 'true');
+    }
+    const [etiqueta, contenido] = todas[nombre]!;
+    const pantalla = document.createElement(etiqueta);
+    pantalla.innerHTML = `${localStorage.getItem('token') ? '<app-header><ion-button data-sale><ion-icon name="log-out-sharp"></ion-icon></ion-button></app-header>' : ''}${contenido}`;
+    salida.append(pantalla);
+    history.pushState(null, '', `/uaapp/${nombre}`);
+    const tarda = pantalla.querySelector('[data-tarda]');
+    if (tarda) setTimeout(() => (tarda.outerHTML = movimiento as string), 300);
+  };
+  document.addEventListener('click', ({ target }) => {
+    const pulsado = (target as Element).closest('[data-abre], [data-entra], [data-sale], ion-icon');
+    const pantalla = (target as Element).closest('ion-router-outlet > *');
+    if ((target as Element).matches('[data-marca]')) pantalla!.setAttribute('data-elegida', '');
+    if (!pulsado) return;
+    if (pulsado.matches('[data-despliega]'))
+      pantalla!.querySelector('ion-card-content')!.removeAttribute('hidden');
+    const destino = pulsado.getAttribute('data-abre');
+    const faltaElegir =
+      pantalla!.querySelector('[data-marca]') && !pantalla!.matches('[data-elegida]');
+    if (destino && !faltaElegir) abrir(destino);
+    if (pulsado.closest('[data-entra]')) {
+      Object.assign(localStorage, persona);
+      abrir('home');
+    }
+    if (pulsado.closest('[data-sale]')) {
+      localStorage.clear();
+      abrir('login');
+    }
+  });
+  abrir(location.pathname.split('/').at(-1)!);
+}
+
+const DATOS = Buffer.from(
+  JSON.stringify({
+    pantallas: PANTALLAS,
+    persona: PERSONA,
+    movimiento: `<ion-row class="row"><ion-col class="col">${PRIVADO} ${NUMERO_PRIVADO}</ion-col></ion-row>`,
+  }),
+).toString('base64');
+
+const APLICACION = `<title>UAApp</title><style>
+    .ion-page-hidden { display: none !important }
+    ion-button, ion-radio, ion-icon, button { display: inline-block; min-width: 12px; min-height: 12px }
+  </style><ion-router-outlet></ion-router-outlet>
+  <script>(${preparar.toString()})(JSON.parse(new TextDecoder().decode(
+    Uint8Array.from(atob('${DATOS}'), (letra) => letra.charCodeAt(0)))));</script>`;
+
+const SOPORTE =
+  '<form class="needs-validation"><input name="nombre"><button data-prohibido="enviar">Enviar</button></form>';
+
+describe(
+  'flujos de la UAApp web, con una aplicación local que la imita',
+  { timeout: 60_000 },
+  () => {
+    let navegador: Browser;
+    let recorrido: RecorridoLocal;
+
+    beforeAll(async () => {
+      navegador = await chromium.launch({ channel: 'chromium' });
+      recorrido = await recorrerEnLocal(navegador, uaapp, ({ pathname }) =>
+        pathname.startsWith('/uaapp/')
+          ? APLICACION
+          : pathname === '/infouaapp/Home/Soporte'
+            ? SOPORTE
+            : undefined,
+      );
+    }, 60_000);
+
+    afterAll(async () => {
+      await navegador.close();
+    });
+
+    it('recorre T6 a T10 en orden, y T6 antes de iniciar sesión', () => {
+      const pasos = { T6: 3, T7: 4, T8: 5, T9: 2, T10: 5 };
+      expect(recorrido.estados.map(({ paso, conSesion }) => [paso, conSesion])).toEqual(
+        Object.entries(pasos).flatMap(([flujo, cantidad]) =>
+          Array.from({ length: cantidad }, (_, indice) => [
+            `${flujo}-0${indice + 1}`,
+            flujo !== 'T6',
+          ]),
+        ),
+      );
+      expect(recorrido.mensajes.at(-1)).toBe('Sesión cerrada en el portal «uaapp-web»');
+    });
+
+    it('no deja datos personales en ninguna pantalla, tampoco en las ocultas', () => {
+      const datos = [
+        PRIVADO,
+        NUMERO_PRIVADO,
+        ...Object.values(PERSONA),
+        ...Object.values(CREDENCIALES),
+        CURSO,
+      ];
+      for (const { paso, html } of recorrido.estados) {
+        for (const dato of datos) expect(html.includes(dato), `${paso}: ${dato}`).toBe(false);
+      }
+      const resumen = recorrido.estados.at(-1)!.html;
+      expect(/<app-examen-extraordinario [^>]*ion-page-hidden/.test(resumen)).toBe(true);
+    });
+
+    it('conserva el color de las filas de la malla', () => {
+      const malla = recorrido.estados.find(({ paso }) => paso === 'T8-02')!.html;
+      expect(malla).toContain('background: rgb(1, 2, 3)');
+    });
+
+    it('usa todas las zonas declaradas', () => {
+      expect(recorrido.zonasSinCoincidencias).toEqual([]);
+    });
+
+    it('se niega a accionar los controles prohibidos después de anonimizar', () => {
+      expect(recorrido.estados.flatMap(({ prohibidosAccionados }) => prohibidosAccionados)).toEqual(
+        [],
+      );
+      const presentes = recorrido.estados.flatMap(({ paso, prohibidosPresentes }) =>
+        prohibidosPresentes > 0 ? [[paso, prohibidosPresentes]] : [],
+      );
+      expect(presentes).toEqual([
+        ['T6-03', 1],
+        ['T7-04', 1],
+        ['T8-01', 2],
+        ['T8-02', 1],
+        ['T8-04', 1],
+        ['T8-05', 3],
+        ['T10-05', 1],
+      ]);
+    });
+  },
+);

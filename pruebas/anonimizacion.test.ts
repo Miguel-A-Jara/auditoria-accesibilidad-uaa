@@ -1,7 +1,16 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { type Browser, chromium, type Page } from 'playwright';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vite-plus/test';
 import {
   type DatoPersonal,
   enmascarar,
@@ -119,9 +128,9 @@ describe('validarAnonimizacion', () => {
   it.each<[string, AnonimizacionDeclarada, string]>([
     ['un selector vacío', declarar({ selector: ' ' }), '«selector» vacío'],
     [
-      'contenido sin zona con el selector vacío',
-      { ...declarar({}), contenidoSinZona: [' '] },
-      'contenido sin zona con el selector vacío',
+      'una pantalla sin datos que no describe sus elementos',
+      { ...declarar({}), pantallasSinDatos: [{ selector: 'main', elementos: [], textos: 'a' }] },
+      'pantalla sin datos incompleta',
     ],
     ['una zona que no enmascara nada', declarar({ texto: false }), 'no dice qué se enmascara'],
     ['un identificador de elemento', declarar({ atributos: ['id'] }), 'no puede enmascarar «id»'],
@@ -489,6 +498,33 @@ describe('anonimizar una página que imita los portales', () => {
       await anonimizacion.anonimizar(pagina);
     }
     expect(anonimizacion.zonasSinCoincidencias()).toEqual(['.cuota']);
+  });
+
+  it('espera a una página ocupada durante más de cinco segundos', async () => {
+    await pagina.setContent('<main><h1>Curso</h1></main>');
+    const anonimizacion = prepararAnonimizacion(
+      {
+        portal: 'ecampus',
+        zonas: [{ selector: 'h1', texto: true }],
+        pantallasSinDatos: [{ selector: 'main', elementos: ['> h1'], textos: 'Curso|Xxxxx' }],
+      },
+      {},
+    );
+    await pagina.evaluate(() => {
+      setTimeout(() => {
+        const fin = Date.now() + 6_000;
+        while (Date.now() < fin);
+      });
+    });
+    await anonimizacion.anonimizar(pagina);
+    expect(await pagina.locator('h1').innerText()).toBe('Xxxxx');
+  }, 20_000);
+
+  it('no consulta la página si el portal no declara pantallas sin datos', async () => {
+    await pagina.setContent('<h1>Curso</h1>');
+    const consulta = vi.spyOn(pagina, 'evaluate');
+    await preparar([{ selector: 'h1', texto: true }]).anonimizar(pagina);
+    expect(consulta).not.toHaveBeenCalled();
   });
 
   it('no toca la página ni la dirección si el portal no declara nada', async () => {

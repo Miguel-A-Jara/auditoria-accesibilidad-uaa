@@ -1,8 +1,13 @@
 import type { Frame, Page } from 'playwright';
-import { anonimizarCaptura, type ExpresionBuscada } from './captura.ts';
+import { anonimizarCaptura, type ExpresionBuscada, LIMITE_POR_MARCO } from './captura.ts';
 import { conLimite } from './recorrido.ts';
 import type { Credenciales } from './sesion.ts';
-import type { AnonimizacionDeclarada, DatoDeSesion, OrigenDelValor } from './tipos.ts';
+import type {
+  AnonimizacionDeclarada,
+  DatoDeSesion,
+  OrigenDelValor,
+  PantallaSinDatos,
+} from './tipos.ts';
 
 const LIMITE_DE_LECTURA = 5_000;
 const LIMITE_DE_LA_DIRECCION = 5_000;
@@ -67,12 +72,14 @@ export interface ValoresConocidos {
 export function validarAnonimizacion({
   portal,
   zonas,
-  contenidoSinZona = [],
+  pantallasSinDatos = [],
   valores,
 }: AnonimizacionDeclarada): void {
   const origen = `la anonimización del portal «${portal}»`;
-  if (contenidoSinZona.some((selector) => !selector.trim())) {
-    throw new Error(`${origen} declara contenido sin zona con el selector vacío`);
+  for (const { selector, elementos, textos } of pantallasSinDatos) {
+    if (![selector, textos, ...elementos].every((valor) => valor.trim()) || !elementos.length) {
+      throw new Error(`${origen} declara una pantalla sin datos incompleta`);
+    }
   }
   for (const { selector, texto, atributos = [], imagen } of zonas) {
     if (!selector.trim()) throw new Error(`${origen} declara una zona con «selector» vacío`);
@@ -101,7 +108,7 @@ export function prepararAnonimizacion(
   avisar: (mensaje: string) => void = () => {},
 ): AnonimizacionDelPortal {
   if (!declarada) return SIN_ANONIMIZAR;
-  const { portal, zonas, contenidoSinZona = [], valores = [] } = declarada;
+  const { portal, zonas, pantallasSinDatos = [], valores = [] } = declarada;
   const coincidencias = zonas.map(() => ({ elementos: 0, imagenes: 0 }));
   const marcosAvisados = new WeakSet<Frame>();
   const conocidos = new Map<DatoPersonal, Set<string>>();
@@ -144,7 +151,7 @@ export function prepararAnonimizacion(
     },
 
     async anonimizar(pagina) {
-      await exigirContenidoConZona(pagina, portal, contenidoSinZona);
+      await exigirPantallasSinDatos(pagina, portal, pantallasSinDatos);
       const expresiones = buscados.map(({ expresion, esNumero }) => ({ expresion, esNumero }));
       const { porZona, marcosOmitidos } = await anonimizarCaptura(pagina, { zonas, expresiones });
       for (const [zona, { elementos, imagenes }] of porZona.entries()) {
@@ -174,22 +181,39 @@ export function prepararAnonimizacion(
   };
 }
 
-async function exigirContenidoConZona(
+async function exigirPantallasSinDatos(
   pagina: Page,
   portal: string,
-  contenidoSinZona: string[],
+  pantallas: PantallaSinDatos[],
 ): Promise<void> {
-  const encontrado = await conLimite(
-    pagina.evaluate(
-      (selectores) => selectores.find((selector) => document.querySelector(selector)),
-      contenidoSinZona,
-    ),
-    LIMITE_DE_LECTURA,
+  if (pantallas.length === 0) return;
+  const hallazgo = await conLimite(
+    pagina.evaluate(buscarContenidoDesconocido, pantallas),
+    LIMITE_POR_MARCO,
   );
-  if (encontrado === undefined) return;
+  if (!hallazgo) return;
   throw new Error(
-    `el portal «${portal}» muestra contenido que ninguna zona cubre, en «${encontrado}». El paso no se guarda: falta declarar su zona de anonimización`,
+    `el portal «${portal}» muestra contenido que ninguna zona cubre: ${hallazgo}. El paso no se guarda: falta declarar su zona de anonimización`,
   );
+}
+
+function buscarContenidoDesconocido(pantallas: PantallaSinDatos[]): string | undefined {
+  for (const { selector, elementos, textos } of pantallas) {
+    const admitido = new RegExp(`^(?:${textos})$`, 'u');
+    for (const pantalla of document.querySelectorAll(selector)) {
+      const conocidos = new Set(
+        elementos.flatMap((relativo) => [...pantalla.querySelectorAll(`:scope ${relativo}`)]),
+      );
+      const otro = [...pantalla.querySelectorAll('*')].find((elemento) => !conocidos.has(elemento));
+      if (otro) return `un elemento «${otro.localName}» en «${selector}»`;
+      const recorrido = document.createTreeWalker(pantalla, NodeFilter.SHOW_TEXT);
+      while (recorrido.nextNode()) {
+        const texto = recorrido.currentNode.nodeValue!.replace(/\s+/g, ' ').trim();
+        if (texto && !admitido.test(texto)) return `un texto en «${selector}»`;
+      }
+    }
+  }
+  return undefined;
 }
 
 const SIN_ANONIMIZAR: AnonimizacionDelPortal = {

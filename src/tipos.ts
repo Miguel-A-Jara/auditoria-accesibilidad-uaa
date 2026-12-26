@@ -156,8 +156,14 @@ export type Campo = { nombre: string } | { selector: string };
 export interface AnonimizacionDeclarada {
   portal: Portal;
   zonas: ZonaPersonal[];
-  contenidoSinZona?: string[];
+  pantallasSinDatos?: PantallaSinDatos[];
   valores?: ValorDeclarado[];
+}
+
+export interface PantallaSinDatos {
+  selector: string;
+  elementos: string[];
+  textos: string;
 }
 
 export interface ZonaPersonal {

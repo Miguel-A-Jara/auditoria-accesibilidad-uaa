@@ -82,8 +82,9 @@ const PANTALLAS: Record<string, [etiqueta: string, contenido: string]> = {
     'app-inscripciones',
     `<button role="tab" data-prohibido="por-confirmar">Por Confirmar 1</button>
     ${boton('Guardar', 'data-prohibido="guardar"')}${boton('Cancelar', 'data-prohibido="cancelar"')}
-    <div class="main-content"><div><ion-card><ion-grid><ion-row><ion-col>L</ion-col><ion-col><ion-badge>0</ion-badge></ion-col></ion-row></ion-grid></ion-card></div>
-      <div></div><ion-card><ion-list class="accordion-list"><ion-item class="section">RESUMEN</ion-item></ion-list></ion-card>
+    <div class="main-content"><div><ion-card><ion-grid><ion-row class="header"><ion-col></ion-col><ion-col>L</ion-col></ion-row>
+      <ion-row><ion-col>M</ion-col><ion-col><ion-badge>0</ion-badge></ion-col></ion-row></ion-grid></ion-card></div>
+      <div></div><ion-card><ion-card-content><ion-list><ion-item class="section"><ion-icon></ion-icon><ion-label>RESUMEN</ion-label></ion-item></ion-list></ion-card-content></ion-card>
       <app-contrato></app-contrato></div>`,
   ],
   estadocuenta: [
@@ -94,7 +95,7 @@ const PANTALLAS: Record<string, [etiqueta: string, contenido: string]> = {
   ],
   vencimientocuota: [
     'app-vencimientocuota',
-    '<div class="main-content"><div><ion-grid><ion-row class="header">Saldo</ion-row></ion-grid></div></div>',
+    '<div class="main-content"><div><ion-grid><ion-row class="header"><ion-col>Saldo</ion-col></ion-row></ion-grid></div></div>',
   ],
   solicitudes: [
     'app-solicitudes',
@@ -268,6 +269,18 @@ describe(
       ['T8', 'inscripciones', '<div></div>', `<div><p>${PRIVADO}</p></div>`],
       ['T8', 'inscripciones', '</app-contrato>', `<p>${PRIVADO}</p></app-contrato>`],
       ['T8', 'inscripciones', '<ion-badge>0</ion-badge>', `<span>${PRIVADO}</span>`],
+      ['T8', 'inscripciones', '<ion-badge>0</ion-badge>', PRIVADO],
+      ['T8', 'inscripciones', '0</ion-badge>', `0</ion-badge> ${PRIVADO}`],
+      ['T8', 'inscripciones', '<ion-col></ion-col>', `<ion-col>${PRIVADO}</ion-col>`],
+      ['T8', 'inscripciones', '<div></div>', `<div></div><ion-card>${PRIVADO}</ion-card>`],
+      ['T8', 'inscripciones', '<app-contrato>', `<ion-card>${PRIVADO}</ion-card><app-contrato>`],
+      [
+        'T8',
+        'inscripciones',
+        '</ion-item></ion-list>',
+        `</ion-item><ion-item class="section">${PRIVADO}</ion-item></ion-list>`,
+      ],
+      ['T9', 'vencimientocuota', 'Saldo', `Saldo ${NUMERO_PRIVADO}`],
     ])('%s se detiene si «%s» muestra datos sin zona', async (flujo, nombre, vacio, conDatos) => {
       const [etiqueta, contenido] = PANTALLAS[nombre]!;
       const cambiado = contenido.replace(vacio, conDatos);

@@ -66,20 +66,47 @@ const ZONAS_DE_TEXTO = [
   'app-examen-extraordinario-confirmacion ion-card-content ion-label.lista:not(.label-horarios)',
 ];
 
-const CONTENIDO_SIN_ZONA = [
-  'app-inscripciones .main-content > div:first-child > :not(:first-child)',
-  'app-inscripciones .main-content > div:not(:first-child) > *',
-  'app-inscripciones .main-content ion-grid ion-col > :not(ion-badge)',
-  'app-inscripciones .accordion-list > :not(ion-item.section)',
-  'app-inscripciones app-contrato > *',
-  'app-vencimientocuota .main-content > div > :not(ion-grid)',
-  'app-vencimientocuota .main-content ion-grid > :not(ion-row.header)',
+const GRILLA_DE_TURNOS = '> div:first-child > ion-card:only-child';
+const RESUMEN = '> ion-card:nth-child(3)';
+const LISTA_DEL_RESUMEN = `${RESUMEN} > ion-card-content:only-child > ion-list:only-child`;
+
+const PANTALLAS_SIN_DATOS = [
+  {
+    selector: 'app-inscripciones .main-content',
+    elementos: [
+      '> div:first-child',
+      '> div:nth-child(2)',
+      RESUMEN,
+      '> app-contrato:nth-child(4)',
+      GRILLA_DE_TURNOS,
+      `${GRILLA_DE_TURNOS} > ion-grid:only-child`,
+      `${GRILLA_DE_TURNOS} > ion-grid > ion-row:nth-child(-n+4)`,
+      `${GRILLA_DE_TURNOS} > ion-grid > ion-row > ion-col:nth-child(-n+7)`,
+      `${GRILLA_DE_TURNOS} > ion-grid > ion-row > ion-col > ion-badge:only-child`,
+      `${RESUMEN} > ion-card-content:only-child`,
+      LISTA_DEL_RESUMEN,
+      `${LISTA_DEL_RESUMEN} > ion-item.section:only-child`,
+      `${LISTA_DEL_RESUMEN} > ion-item > ion-icon:first-child`,
+      `${LISTA_DEL_RESUMEN} > ion-item > ion-label:last-child`,
+    ],
+    textos: String.raw`[LMXJVSTN]|\d{1,2}|RESUMEN`,
+  },
+  {
+    selector: 'app-vencimientocuota .main-content',
+    elementos: [
+      '> div:only-child',
+      '> div > ion-grid:only-child',
+      '> div > ion-grid > ion-row.header:only-child',
+      '> div > ion-grid > ion-row.header > ion-col:nth-child(-n+3)',
+    ],
+    textos: 'Fecha de Vencimiento|Moneda|Saldo',
+  },
 ];
 
 export const anonimizacion = {
   portal: 'uaapp-web',
   zonas: ZONAS_DE_TEXTO.map((selector) => ({ selector, texto: true })),
-  contenidoSinZona: CONTENIDO_SIN_ZONA,
+  pantallasSinDatos: PANTALLAS_SIN_DATOS,
   valores: [
     { dato: 'nombre', almacenamiento: 'username' },
     { dato: 'identificador', almacenamiento: 'id_alumno' },

@@ -323,8 +323,14 @@ export type Campo =
 export interface AnonimizacionDeclarada {
   portal: Portal;
   zonas: ZonaPersonal[];         // se aplican todas en cada captura del portal
-  contenidoSinZona?: string[];   // selectores de datos sin zona conocida: si aparecen, el paso falla y no se guarda
+  pantallasSinDatos?: PantallaSinDatos[];  // si muestran algo mas que su estructura vacia, el paso falla y no se guarda
   valores?: ValorDeclarado[];    // obligatorio si el portal tiene flujos con sesion
+}
+
+export interface PantallaSinDatos {
+  selector: string;              // contenedor que se compara
+  elementos: string[];           // selectores de sus elementos cuando esta vacia, relativos al contenedor
+  textos: string;                // patron de los textos que muestra cuando esta vacia
 }
 
 export interface ZonaPersonal {
@@ -364,7 +370,7 @@ Cada archivo de `flujos/` corresponde a un portal y puede exportar `flujos`, `se
 >
 > Quedan declarados T3 a T11, salvo T11-04, que necesita una cuota pendiente, y las zonas de T2-02. Los pasos de T1 y T2 no cambian.
 
-> **Nota del 26/12/2026 (T-08, revisión de los flujos).** `AnonimizacionDeclarada` agrega `contenidoSinZona`, opcional: la usan T8-05 y T9-02, que se relevaron sin datos. Los valores de la sesión solo se buscan en los portales con flujos con sesión. Motivo en los ADR 0038 y 0041.
+> **Nota del 26/12/2026 (T-08, revisión de los flujos).** `AnonimizacionDeclarada` agrega `pantallasSinDatos`, opcional, y el tipo `PantallaSinDatos`: los usan T8-05 y T9-02, que se relevaron sin datos. Los valores de la sesión solo se buscan en los portales con flujos con sesión. Motivo en los ADR 0038, 0041 y 0042.
 
 Para T-02, `flujos/sitio-institucional.ts` declara solo esto:
 

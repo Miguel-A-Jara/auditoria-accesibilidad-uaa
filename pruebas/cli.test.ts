@@ -113,6 +113,36 @@ describe('auditar', { timeout: 30_000 }, () => {
     expect(portal.sesiones.size).toBe(0);
   });
 
+  it('no busca los valores de la sesión en un portal sin flujos con sesión', async () => {
+    await writeFile(join(copia, '.env'), VARIABLES);
+    portal.mostrarEnElInicio(
+      `<p id="publico">Resolución ${CURSO}</p><p class="contacto">Zutano</p>`,
+    );
+    const { publico, notas } = declararFlujos(portal.origen);
+    await declarar([notas]);
+    const pasos = [
+      {
+        ...publico.pasos[0]!,
+        accion: { tipo: 'navegar', direccion: `${portal.origen}/login` },
+        esperar: { selector: '#publico' },
+      },
+    ];
+    await writeFile(
+      join(copia, 'flujos/sitio-institucional.ts'),
+      `export const flujos = ${JSON.stringify([{ ...publico, portal: 'sitio-institucional', pasos }])};
+export const anonimizacion = { portal: 'sitio-institucional', zonas: [{ selector: '.contacto', texto: true }] };\n`,
+    );
+    const { codigo, salida } = await ejecutar('auditar', '--todos');
+    expect(codigo, salida).toBe(0);
+    const [id] = await leerEjecuciones();
+    const leer = (paso: string) =>
+      readFile(join(copia, 'resultados', id!, paso, 'pagina.html'), 'utf8');
+    const [publica, privada] = await Promise.all([leer('P3/P3-01'), leer('P5/P5-01')]);
+    expect(publica).toContain(`Resolución ${CURSO}`);
+    expect(publica).toContain('<p class="contacto">Xxxxxx</p>');
+    expect(privada).not.toContain(PERSONA.nombre);
+  });
+
   it('no guarda la pantalla de inicio de sesión como si fuera del flujo', async () => {
     await writeFile(join(copia, '.env'), VARIABLES);
     const { inicio } = declararFlujos(portal.origen);

@@ -139,7 +139,13 @@ export interface SesionDeclarada {
     llegada: string;
   };
   caducada: SenalDeCaducidad;
-  cierre: { control: Control; texto?: string; direccion?: string; llegada: string };
+  cierre: {
+    control: Control;
+    texto?: string;
+    direccion?: string;
+    ventana?: { visible: string; cerrar: Control };
+    llegada: string;
+  };
   controlesProhibidos?: ControlProhibido[];
 }
 

@@ -3,6 +3,7 @@ import {
   accionarControl,
   conLimite,
   declaraLoMismo,
+  describirControl,
   exigirControlBienDeclarado,
   exigirControlPermitido,
   exigirProhibidoBienDeclarado,
@@ -60,7 +61,13 @@ export function validarSesion(sesion: SesionDeclarada): void {
   }
   for (const llegada of [inicio.llegada, cierre.llegada]) exigirTexto(origen, 'llegada', llegada);
   for (const prohibido of controlesProhibidos) exigirProhibidoBienDeclarado(origen, prohibido);
-  for (const control of [inicio.enviar, cierre.control]) {
+  if (cierre.ventana) exigirTexto(origen, 'visible', cierre.ventana.visible);
+  const controles = [
+    inicio.enviar,
+    cierre.control,
+    ...(cierre.ventana ? [cierre.ventana.cerrar] : []),
+  ];
+  for (const control of controles) {
     exigirControlBienDeclarado(origen, control);
   }
   if (cierre.texto !== undefined) {
@@ -78,6 +85,7 @@ export function prepararSesion(
   pagina: Page,
   declarada: SesionDeclarada,
   credenciales: Credenciales,
+  informar: (mensaje: string) => void = () => {},
 ): SesionDelPortal {
   const { portal, inicio, caducada, cierre } = declarada;
   let estado: 'sin iniciar' | 'enviada' | 'abierta' | 'cerrada' = 'sin iniciar';
@@ -132,10 +140,23 @@ export function prepararSesion(
     return muestraElInicio();
   };
 
+  const cerrarVentana = async (prohibidos: ControlProhibido[]) => {
+    if (!cierre.ventana) return;
+    const { visible, cerrar } = cierre.ventana;
+    const abierta = visibles(pagina, visible);
+    if ((await abierta.count()) === 0) return;
+    informar(
+      `Acción sin auditar, antes de cerrar la sesión: clic en el control ${describirControl(cerrar)}`,
+    );
+    await accionarControl(pagina, cerrar, prohibidos);
+    await abierta.first().waitFor({ state: 'hidden' });
+  };
+
   const accionarCierre = async (controlesProhibidos: ControlProhibido[]) => {
     const prohibidos = reunir(controlesProhibidos).filter(
       (prohibido) => !declaraElCierre(declarada, prohibido),
     );
+    await cerrarVentana(prohibidos);
     await exigirTextoDelCierre(pagina, declarada);
     await accionarControlUnico(pagina, cierre.control, prohibidos);
     await visibles(pagina, cierre.llegada).first().waitFor();

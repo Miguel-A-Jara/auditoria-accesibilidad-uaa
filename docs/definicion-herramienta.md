@@ -306,6 +306,7 @@ export interface SesionDeclarada {
     control: Control;
     texto?: string;              // texto que debe mostrar, si se señala por selector
     direccion?: string;          // pantalla con el control; se abre siempre antes de cerrar
+    ventana?: { visible: string; cerrar: Control };   // si esta abierta, se cierra antes
     llegada: string;             // selector que prueba que se salio
   };
   controlesProhibidos?: ControlProhibido[];   // valen para todos los flujos del portal
@@ -355,6 +356,8 @@ Cada archivo de `flujos/` corresponde a un portal y puede exportar `flujos`, `se
 > **Nota del 26/12/2026 (T-08).** `Accion` agrega `iniciarSesion`, que solo vale como acción principal; las demás pasan a llamarse también `AccionSinAuditar`. Se agregan `SesionDeclarada`, `SenalDeCaducidad` y `Campo`, y el marcador `{curso}` en las direcciones. Los flujos T1 y T2 no cambian. Motivo en los ADR 0028 y 0029.
 
 > **Nota del 26/12/2026 (T-08, anonimización).** Se agregan `AnonimizacionDeclarada`, `ZonaPersonal`, `DatoDeSesion`, `ValorDeclarado` y `OrigenDelValor`, y la regla de los controles dentro de una zona. Las zonas reales se declaran con los flujos de cada portal. Los flujos T1 y T2 no cambian. Motivo en el ADR 0030.
+
+> **Nota del 26/12/2026 (T-08, flujos).** `SesionDeclarada.cierre` agrega `ventana`, opcional: una ventana que tapa el control de cierre y el control que la cierra. La usa T11-03. Motivo en el ADR 0036.
 
 Para T-02, `flujos/sitio-institucional.ts` declara solo esto:
 

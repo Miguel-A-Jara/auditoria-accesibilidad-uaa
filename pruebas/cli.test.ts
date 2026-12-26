@@ -126,6 +126,26 @@ describe('auditar', { timeout: 30_000 }, () => {
     expect((await leerJson<Ejecucion>(id!, 'ejecucion.json')).finalizadaEn).toBeNull();
   });
 
+  it('descarta la pantalla si la sesión se pierde mientras se la audita', async () => {
+    await writeFile(join(copia, '.env'), VARIABLES);
+    portal.mostrarEnLasNotas(`<script>
+      let cargado;
+      Object.defineProperty(window, 'axe', {
+        configurable: true,
+        get: () => cargado && { ...cargado, runPartial: () => new Promise(() => {}) },
+        set: (axe) => {
+          cargado = axe;
+          location.href = '/login?errorcode=4';
+        },
+      });
+    </script>`);
+    const { codigo, salida } = await ejecutar('auditar', '--flujo', 'P5');
+    expect(codigo).toBe(1);
+    expect(salida).toContain('la sesión del portal «ecampus» caducó en el paso P5-01');
+    const [id] = await leerEjecuciones();
+    expect(await readdir(join(copia, 'resultados', id!, 'P5')).catch(() => [])).toEqual([]);
+  });
+
   it('oculta el curso en un error de navegación y cierra la sesión', async () => {
     await writeFile(join(copia, '.env'), VARIABLES);
     const { inicio } = declararFlujos(portal.origen);

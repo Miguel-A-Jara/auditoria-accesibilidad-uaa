@@ -213,11 +213,7 @@ async function describirEjecucion(
   };
 }
 
-async function auditarPaso(
-  { pagina, flujo, paso, conSesion, exigirSesionVigente }: PasoAlcanzado,
-  idEjecucion: string,
-): Promise<EstadoCapturado> {
-  const carpeta = carpetaEstado(idEjecucion, flujo.codigo, paso.id);
+async function capturarYAuditar(pagina: Page, paso: Paso, carpeta: string) {
   const declarados = paso.componentes ?? [];
   const documentos = await detectarDocumentos(pagina);
   const capturadoEn = new Date().toISOString();
@@ -231,13 +227,33 @@ async function auditarPaso(
     informarDiferencia(declarado, encontrados.length);
     auditados.push(...encontrados);
   }
+  return { capturadoEn, documentos, archivos, auditoria, auditados };
+}
 
-  try {
-    await exigirSesionVigente();
-  } catch (error) {
-    await rm(carpeta, { recursive: true, force: true });
+async function auditarPaso(
+  { pagina, flujo, paso, conSesion, exigirSesionVigente }: PasoAlcanzado,
+  idEjecucion: string,
+): Promise<EstadoCapturado> {
+  const carpeta = carpetaEstado(idEjecucion, flujo.codigo, paso.id);
+  const exigirSesionODescartar = async () => {
+    try {
+      await exigirSesionVigente();
+    } catch (error) {
+      await rm(carpeta, { recursive: true, force: true });
+      throw error;
+    }
+  };
+
+  const { capturadoEn, documentos, archivos, auditoria, auditados } = await capturarYAuditar(
+    pagina,
+    paso,
+    carpeta,
+  ).catch(async (error: unknown) => {
+    await pagina.waitForLoadState('load').catch(() => {});
+    await exigirSesionODescartar();
     throw error;
-  }
+  });
+  await exigirSesionODescartar();
 
   const estado: EstadoCapturado = {
     idEjecucion,

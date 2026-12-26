@@ -14,8 +14,9 @@ import {
 } from './almacenamiento.ts';
 import { auditarComponente, auditarEstado, ETIQUETAS_AXE } from './auditoria.ts';
 import { capturarComponente, capturarEstado, detectarDocumentos } from './captura.ts';
-import { recorrerCarrusel, recorrerFlujo, validarFlujo } from './recorrido.ts';
+import { describirControl, recorrerCarrusel, recorrerFlujo, validarFlujo } from './recorrido.ts';
 import type {
+  Accion,
   ComponenteCapturado,
   ComponenteDeclarado,
   Ejecucion,
@@ -98,6 +99,9 @@ async function auditar(codigo: string, pausaMilisegundos: number): Promise<void>
     await guardarEjecucion(ejecucion);
 
     for await (const paso of recorrerFlujo(pagina, flujo, pausaMilisegundos)) {
+      for (const accion of paso.accionesSinAuditar ?? []) {
+        console.log(`Acción sin auditar, antes de ${paso.id}: ${describirAccion(accion)}`);
+      }
       console.log(`Auditando ${paso.id}: ${paso.descripcion}`);
       const estado = await auditarPaso(pagina, flujo, paso, ejecucion.id);
       console.log(
@@ -148,6 +152,7 @@ async function auditarPaso(
     descripcion: paso.descripcion,
     direccion: quitarParametros(pagina.url()),
     requiereSesion: flujo.requiereSesion,
+    accionesSinAuditar: (paso.accionesSinAuditar ?? []).map(prepararRegistro),
     capturadoEn,
     archivos: { ...archivos, axeCrudo: 'axe-crudo.json' },
     componentes: auditados.map(({ componente }) => componente),
@@ -233,6 +238,23 @@ async function buscarFlujo(codigo: string): Promise<Flujo> {
 async function leerVersion(manifiesto: string): Promise<string> {
   const ruta = createRequire(import.meta.url).resolve(manifiesto);
   return (JSON.parse(await readFile(ruta, 'utf8')) as { version: string }).version;
+}
+
+function prepararRegistro(accion: Accion): Accion {
+  return accion.tipo === 'navegar'
+    ? { ...accion, direccion: quitarParametros(accion.direccion) }
+    : accion;
+}
+
+function describirAccion(accion: Accion): string {
+  switch (accion.tipo) {
+    case 'navegar':
+      return `navegar a ${quitarParametros(accion.direccion)}`;
+    case 'clic':
+      return `clic en el control ${describirControl(accion)}`;
+    case 'esperar':
+      return `esperar «${accion.selector}»`;
+  }
 }
 
 function quitarParametros(direccion: string): string {

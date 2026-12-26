@@ -1,6 +1,6 @@
 # 0019. El clic busca por rol y nombre exacto y respeta una lista de controles prohibidos
 
-- **Estado:** aceptada
+- **Estado:** aceptada. El [ADR 0025](0025-tres-formas-de-senalar-un-control.md) agrega otras formas de señalar un control y el [ADR 0027](0027-prohibidos-sobre-el-elemento-real.md) reemplaza cómo se declaran y se comprueban los prohibidos
 - **Fecha:** 2026-12-25
 - **Origen:** decisión 4 del autor para T-05. Complementa el ADR 0010.
 

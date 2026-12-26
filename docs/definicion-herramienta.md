@@ -70,9 +70,9 @@ Estos nombres son definitivos. El libro los copia tal cual.
 
 | Módulo | Función | Qué hace | Se implementa en |
 |---|---|---|---|
-| `recorrido` | `validarFlujo` | Comprueba un flujo antes de abrir el navegador: condición de renderizado en cada paso, prefijos de componentes sin repetir y ningún control prohibido entre los que acciona | T-02, T-05 |
+| `recorrido` | `validarFlujo` | Comprueba un flujo antes de abrir el navegador: condición de renderizado en cada paso, prefijos de componentes sin repetir, controles bien declarados y ningún control prohibido entre los que acciona | T-02, T-05, T-08 |
 | `recorrido` | `recorrerFlujo` | Ejecuta en orden los pasos de un flujo y entrega cada estado alcanzado | T-02 (mínimo), T-05, T-08 |
-| `recorrido` | `ejecutarPaso` | Realiza la acción de un paso (navegar, hacer clic, esperar) y confirma que el estado está renderizado | T-02 (solo navegar), T-05 |
+| `recorrido` | `ejecutarPaso` | Realiza las acciones sin auditar de un paso y su acción principal (navegar, hacer clic, esperar), comprueba antes de cada clic que el control no esté prohibido y confirma que el estado está renderizado | T-02 (solo navegar), T-05, T-08 |
 | `recorrido` | `recorrerCarrusel` | Avanza un carrusel con su control hasta procesar todas sus diapositivas y repite la que cambió mientras se procesaba | T-05 |
 | `captura` | `capturarEstado` | Guarda el HTML renderizado justo antes de auditar y la captura de pantalla después | T-02 (mínimo), T-05 |
 | `captura` | `capturarComponente` | Guarda el fragmento de HTML, la imagen y el texto alternativo de un componente | T-05 |
@@ -98,6 +98,8 @@ Estos nombres son definitivos. El libro los copia tal cual.
 > **Nota del 25/12/2026 (T-05).** Se agregan `recorrerCarrusel`, `capturarComponente`, `detectarDocumentos` y `auditarComponente`, y se precisan las descripciones de `capturarEstado` y `auditarEstado`. Ningún nombre anterior cambia. Motivo en los ADR 0016 a 0018 y 0020.
 
 > **Nota del 25/12/2026 (revisión de T-05).** Se agrega `validarFlujo`, que ya existía en el código. Motivo en los ADR 0013 y 0019.
+
+> **Nota del 25/12/2026 (T-08).** Se precisan las descripciones de `validarFlujo` y `ejecutarPaso`. Ningún nombre cambia. Motivo en los ADR 0025 a 0027.
 
 En T-02, los módulos `indicadores`, `correccion` e `informe` existen como archivos con las funciones declaradas y sin implementar (lanzan un error «no implementado: T-NN»). No adelantes su lógica.
 
@@ -144,6 +146,7 @@ export interface EstadoCapturado {
   descripcion: string;           // descripcion estable del estado
   direccion: string;             // sin parametros que identifiquen al alumno
   requiereSesion: boolean;
+  accionesSinAuditar: Accion[];  // ejecutadas antes de esta pantalla (seccion 6); vacio si no hubo
   capturadoEn: string;           // ISO 8601
   archivos: {
     html: string;                // HTML renderizado
@@ -193,6 +196,8 @@ Reglas del esquema:
 
 > **Nota del 25/12/2026 (T-05).** Cambio incompatible del esquema: `EstadoCapturado` agrega `componentes` y `documentos`, y `Ejecucion.entorno` agrega `temaColor`, los tres obligatorios. Las ejecuciones guardadas antes no los tienen. Motivo en los ADR 0016, 0017, 0018 y 0021.
 
+> **Nota del 25/12/2026 (T-08).** Cambio incompatible del esquema: `EstadoCapturado` agrega `accionesSinAuditar`, obligatorio. Las ejecuciones guardadas antes no lo tienen. Sus direcciones se guardan sin parámetros. Motivo en el ADR 0026.
+
 ## 6. Declaración de flujos
 
 Los flujos son datos. Agregar un flujo no debe requerir tocar `src/`.
@@ -204,26 +209,37 @@ export interface Flujo {
   nombre: string;
   requiereSesion: boolean;
   provisional?: boolean;         // true mientras T-01 no confirme los pasos
+  controlesProhibidos?: ControlProhibido[];   // valen para todos los pasos
   pasos: Paso[];
 }
 
 export interface Paso {
   id: string;                    // 'T1-01'
   descripcion: string;
-  accion:
-    | { tipo: 'navegar'; direccion: string }
-    | ({ tipo: 'clic' } & Control)
-    | { tipo: 'esperar'; selector: string };
+  accionesSinAuditar?: Accion[];         // antes de la accion principal; no producen captura
+  accion: Accion;
   esperar: { selector: string; milisegundos?: number };    // condicion de «ya renderizo»; el selector es obligatorio
   componentes?: ComponenteDeclarado[];   // se auditan aparte de la pagina
-  controlesProhibidos?: string[];        // nombres exactos que no se accionan en este estado
+  controlesProhibidos?: ControlProhibido[];   // no se accionan en este estado
   ultimoPermitido?: boolean;     // T1, T8, T10 y T11: no hay pasos despues de este
 }
 
-export interface Control {
-  rol: 'button' | 'link';
-  nombre: string;                // nombre accesible exacto
-}
+export type Accion =
+  | { tipo: 'navegar'; direccion: string }
+  | ({ tipo: 'clic' } & Control)
+  | { tipo: 'esperar'; selector: string };
+
+export type Rol = 'button' | 'link' | 'radio';
+
+export type Control =
+  | { rol: Rol; nombre: string }   // nombre accesible exacto
+  | { rol: Rol; patron: string }   // expresion regular que cubre el nombre completo
+  | { selector: string; posicion: number | 'ultimo'; motivo: string };   // desde 1; solo sin nombre o con nombre repetido
+
+export type ControlProhibido =
+  | string                         // nombre exacto
+  | { patron: string }             // cubre el nombre completo
+  | { selector: string };
 
 export type ComponenteDeclarado = CarruselDeclarado | AficheDeclarado;
 
@@ -247,6 +263,8 @@ export interface AficheDeclarado {
 > **Nota del 25/12/2026.** `esperar` y `esperar.selector` pasan a ser obligatorios: todo paso declara el elemento de contenido que prueba su renderizado. `milisegundos` sigue siendo opcional y se suma al selector, no lo reemplaza. Cambio pedido por el autor. Motivo en los ADR 0013 y 0015.
 
 > **Nota del 25/12/2026 (T-05).** La acción `clic` busca su objetivo por rol y nombre exacto, en lugar de un selector. `Paso` agrega `componentes` y `controlesProhibidos`. T1 también tiene un último paso permitido, T1-04. Motivo en los ADR 0016, 0017 y 0019.
+
+> **Nota del 25/12/2026 (T-08).** `Control` pasa a tener tres formas y agrega el rol `radio`. `Paso` agrega `accionesSinAuditar`, y su acción pasa a llamarse `Accion`, sin cambios. `controlesProhibidos` admite patrones y selectores, y también se declara en `Flujo`. Los flujos T1 y T2 no cambian. Motivo en los ADR 0025, 0026 y 0027.
 
 Para T-02, `flujos/sitio-institucional.ts` declara solo esto:
 

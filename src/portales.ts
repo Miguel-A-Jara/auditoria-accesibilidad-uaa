@@ -21,6 +21,7 @@ import type {
   AnonimizacionDeclarada,
   ControlProhibido,
   Flujo,
+  PasoNoAlcanzado,
   Portal,
   SesionDeclarada,
 } from './tipos.ts';
@@ -40,6 +41,7 @@ export interface OpcionesDelPortal {
   credenciales?: Credenciales;
   curso?: string;
   informar: (mensaje: string) => void;
+  alOmitir?: (omitido: PasoNoAlcanzado) => void;
 }
 
 export interface PasoAlcanzado {
@@ -95,7 +97,7 @@ export async function* recorrerPortal(
   opciones: OpcionesDelPortal,
 ): AsyncGenerator<PasoAlcanzado> {
   const { portal, flujos } = grupo;
-  const { curso, informar, pausaMilisegundos } = opciones;
+  const { alOmitir, curso, informar, pausaMilisegundos } = opciones;
   const contexto = await navegador.newContext({
     ...opciones.contexto,
     ...(grupo.sesion?.lecturasPermitidas && { serviceWorkers: 'block' }),
@@ -117,7 +119,12 @@ export async function* recorrerPortal(
           await sesion.iniciar([]);
           await pausar(pausaMilisegundos);
         }
-        const recursos = { ...(curso && { curso }), ...(sesion && { sesion }) };
+        const recursos = {
+          informar,
+          ...(alOmitir && { alOmitir }),
+          ...(curso && { curso }),
+          ...(sesion && { sesion }),
+        };
         for await (const paso of recorrerFlujo(pagina, flujo, pausaMilisegundos, recursos)) {
           yield {
             pagina,

@@ -36,6 +36,7 @@ export const sesion = {
   controlesProhibidos: [{ selector: CERRAR_SESION }],
 } satisfies SesionDeclarada;
 
+const SIN_CUOTA = 'sin cuota pendiente';
 const CELDAS_DE_CUOTAS = 'app-vencimientocuota .main-content ion-row.header ~ ion-row ion-col';
 
 const ZONAS_DE_TEXTO = [
@@ -265,13 +266,25 @@ export const flujos = [
           selector: enPantallaLista(
             `${sinRelleno('app-estadocuenta')} ion-grid:has(> h6) ion-row.row ion-col.col`,
           ),
+          sinDatos: {
+            selector: enPantallaLista(
+              `${sinRelleno('app-estadocuenta')} ion-row.row:not(.title) ion-col.col`,
+            ),
+            motivo: SIN_CUOTA,
+          },
         },
       },
       {
         id: 'T9-02',
         descripcion: 'Vencimientos y cuotas',
         accion: { tipo: 'navegar', direccion: `${UAAPP}/vencimientocuota` },
-        esperar: { selector: enPantallaLista(CELDAS_DE_CUOTAS) },
+        esperar: {
+          selector: enPantallaLista(CELDAS_DE_CUOTAS),
+          sinDatos: {
+            selector: enPantallaLista(`${sinRelleno('app-vencimientocuota')} ion-row.header`),
+            motivo: SIN_CUOTA,
+          },
+        },
       },
     ],
   },

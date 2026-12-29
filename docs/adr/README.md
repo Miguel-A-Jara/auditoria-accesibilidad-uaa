@@ -52,6 +52,7 @@ Un ADR aceptado no se reescribe. Si una decisión cambia, se escribe un ADR nuev
 | [0044](0044-t11-03-espera-una-fila.md) | T11-03 espera una fila de la tabla de cuotas | Reemplazada por 0048 |
 | [0045](0045-numero-de-usuario-del-autor.md) | En eCampus se enmascara el número de usuario del autor de un aviso | Aceptada |
 | [0046](0046-indice-del-curso-cargado.md) | T4-03, T4-04, T4-05 y T5-02 esperan a que el índice del curso esté completo | Aceptada |
-| [0047](0047-t9-con-una-cuota-pendiente.md) | T9-01 y T9-02 esperan y enmascaran la cuota pendiente | Aceptada |
-| [0048](0048-t11-04-cuota-seleccionada.md) | T11-04 selecciona la cuota, audita el detalle y deshace la selección | Aceptada |
+| [0047](0047-t9-con-una-cuota-pendiente.md) | T9-01 y T9-02 esperan y enmascaran la cuota pendiente | Aceptada; 0050 decide qué hacer sin cuotas |
+| [0048](0048-t11-04-cuota-seleccionada.md) | T11-04 selecciona la cuota, audita el detalle y deshace la selección | Aceptada; 0050 decide qué hacer sin cuotas |
 | [0049](0049-solo-lecturas-en-el-portal-de-pagos.md) | En el portal de pagos solo se permiten lecturas después de iniciar sesión | Aceptada |
+| [0050](0050-pasos-sin-datos.md) | Sin cuotas pendientes, los pasos se auditan vacíos y T11-04 se omite | Aceptada |

@@ -314,6 +314,28 @@ describe(
       expect(vencimientos).toContain('<ion-col>0000</ion-col>');
     });
 
+    it.concurrent('T9 se audita vacío si no hay cuotas', async () => {
+      const vaciar = (nombre: string, fila: RegExp): [string, string] => {
+        const [etiqueta, contenido] = PANTALLAS[nombre]!;
+        expect(contenido).toMatch(fila);
+        return [etiqueta, contenido.replace(fila, '</ion-grid>')];
+      };
+      const { estados, mensajes, omitidos } = await recorrer(['T9'], {
+        estadocuenta: vaciar(
+          'estadocuenta',
+          /<ion-row class="row"><ion-col class="col">\d+<\/ion-col><\/ion-row><\/ion-grid>/,
+        ),
+        vencimientocuota: vaciar(
+          'vencimientocuota',
+          /<ion-row><ion-col>\d+<\/ion-col><\/ion-row><\/ion-grid>/,
+        ),
+      });
+      expect(estados.map(({ paso }) => paso)).toEqual(['T9-01', 'T9-02']);
+      expect(mensajes).toContain('Paso T9-01 sin datos: sin cuota pendiente');
+      expect(mensajes).toContain('Paso T9-02 sin datos: sin cuota pendiente');
+      expect(omitidos).toEqual([]);
+    });
+
     it.concurrent('informa la sesión vencida si T9-01 no termina de cargar', async () => {
       const vencida: [string, string] = ['app-estadocuenta', '<p data-vencida>Vencimientos</p>'];
       await expect(recorrer(['T9'], { estadocuenta: vencida })).rejects.toThrow(

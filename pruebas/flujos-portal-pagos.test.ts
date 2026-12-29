@@ -29,6 +29,7 @@ const DETALLE_VACIO = '<ion-row><ion-col>No se registran transacciones</ion-col>
 const DETALLE = `<ion-row class="row">${CELDAS}<ion-col class="col"><ion-button class="boton-eliminar" onclick="preguntar()">${icono('trash')}</ion-button></ion-col></ion-row>`;
 const PREGUNTA = '<button class="secondary">No</button><button onclick="quitarCuota()">Si</button>';
 const FILA = `<ion-row class="row"><ion-col class="col"><ion-checkbox role="checkbox" aria-checked="false" onclick="marcar(this)"></ion-checkbox></ion-col>${CELDAS}</ion-row>`;
+const AVISO_VACIO = '<ion-row><ion-col>No se registran vencimientos</ion-col></ion-row>';
 const TITULO = '<ion-row class="title"><ion-col>Descripción</ion-col></ion-row>';
 const pie = (alAceptar: string, atributos = '') => `<ion-footer>
   <ion-button ${atributos} onclick="${alAceptar}">${icono('checkmark-outline')}<button>Aceptar</button></ion-button>
@@ -297,6 +298,25 @@ describe('flujo del portal de pagos, con una aplicación local que lo imita', ()
     expect(html.slice(html.indexOf('<app-details>'))).toContain(
       '<ion-col class="col">Xxxxxxx</ion-col>',
     );
+  }, 30_000);
+
+  it.concurrent('sin cuotas audita la ventana vacía y omite T11-04', async () => {
+    const { estados, mensajes, omitidos, pedidos } = await recorrer(
+      VENTANA.replace(FILA, AVISO_VACIO),
+    );
+    expect(estados.map(({ paso }) => paso)).toEqual(['T11-01', 'T11-02', 'T11-03']);
+    expect(estados[2]!.html).toContain('No se registran vencimientos');
+    expect(omitidos).toEqual([{ flujo: 'T11', paso: 'T11-04', motivo: 'sin cuota pendiente' }]);
+    expect(mensajes).toContain('Paso T11-04 no alcanzado: sin cuota pendiente');
+    expect(mensajes.at(-1)).toBe('Sesión cerrada en el portal «portal-pagos»');
+    expect(pedidos.filter((pedido) => !pedido.startsWith('GET '))).toEqual([]);
+  }, 30_000);
+
+  it.concurrent('no da la ventana por vacía si la cuota llega después del aviso', async () => {
+    const conAviso = VENTANA.replace(FILA, AVISO_VACIO.replace('<ion-row', '<ion-row data-tarda'));
+    const { estados, omitidos } = await recorrer(conAviso);
+    expect(estados.at(-1)!.paso).toBe('T11-04');
+    expect(omitidos).toEqual([]);
   }, 30_000);
 
   it.concurrent('cierra la ventana y la sesión aunque las cuotas no lleguen a mostrarse', async () => {

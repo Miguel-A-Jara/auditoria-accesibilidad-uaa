@@ -1,6 +1,14 @@
 import { setTimeout as pausar } from 'node:timers/promises';
 import { type ElementHandle, errors, type JSHandle, type Locator, type Page } from 'playwright';
-import type { Accion, CarruselDeclarado, Control, ControlProhibido, Flujo, Paso } from './tipos.ts';
+import type {
+  Accion,
+  CarruselDeclarado,
+  Control,
+  ControlProhibido,
+  Flujo,
+  Paso,
+  PasoNoAlcanzado,
+} from './tipos.ts';
 
 const MARCADOR_DE_CURSO = '{curso}';
 const INTENTOS_POR_DIAPOSITIVA = 5;
@@ -30,6 +38,7 @@ const SELECTOR_ACCIONABLE = [
   ...ROLES_ACCIONABLES.map((rol) => `[role="${rol}"]`),
 ].join();
 const LIMITE_PARA_FIJAR_EL_CONTROL = 30_000;
+const MARGEN_ANTES_DE_DARLO_POR_VACIO = 5_000;
 const LIMITE_DE_LA_VIGILANCIA = 2_000;
 const FORMAS_DE_CONTROL = [
   ['rol', 'nombre'],
@@ -57,6 +66,8 @@ export interface SesionDelRecorrido {
 }
 
 export interface RecursosDelRecorrido {
+  informar?: (mensaje: string) => void;
+  alOmitir?: (omitido: PasoNoAlcanzado) => void;
   curso?: string;
   sesion?: SesionDelRecorrido;
 }
@@ -65,6 +76,7 @@ export function validarFlujo(flujo: Flujo): void {
   for (const indice of flujo.pasos.keys()) {
     const paso = reunirProhibidos(flujo, indice);
     exigirSelectorDeRenderizado(paso);
+    exigirSinDatosBienDeclarado(flujo, indice);
     exigirPrefijosDistintos(paso);
     exigirMarcadoresConocidos(paso);
     const origen = `el paso ${paso.id}`;
@@ -96,11 +108,24 @@ export async function* recorrerFlujo(
   recursos: RecursosDelRecorrido = {},
 ): AsyncGenerator<PasoPreparado> {
   validarFlujo(flujo);
+  const vacios = new Map<string, string>();
   for (const indice of flujo.pasos.keys()) {
     const paso = reunirProhibidos(flujo, indice);
+    const faltante = paso.requiereDatosDe && vacios.get(paso.requiereDatosDe);
+    if (faltante) {
+      vacios.set(paso.id, faltante);
+      recursos.informar?.(`Paso ${paso.id} no alcanzado: ${faltante}`);
+      recursos.alOmitir?.({ flujo: flujo.codigo, paso: paso.id, motivo: faltante });
+      if (paso.ultimoPermitido) return;
+      continue;
+    }
     if (indice > 0) await pausar(pausaMilisegundos);
     try {
-      await ejecutarPaso(pagina, paso, pausaMilisegundos, recursos);
+      const motivo = await ejecutarPaso(pagina, paso, pausaMilisegundos, recursos);
+      if (motivo) {
+        vacios.set(paso.id, motivo);
+        recursos.informar?.(`Paso ${paso.id} sin datos: ${motivo}`);
+      }
     } catch (error) {
       if (error instanceof errors.TimeoutError) await recursos.sesion?.comprobarTrasLaEspera();
       throw error;
@@ -117,7 +142,7 @@ export async function ejecutarPaso(
   paso: Paso,
   pausaMilisegundos = 0,
   recursos: RecursosDelRecorrido = {},
-): Promise<void> {
+): Promise<string | undefined> {
   const selectorDeRenderizado = exigirSelectorDeRenderizado(paso);
 
   for (const accion of paso.accionesSinAuditar ?? []) {
@@ -127,8 +152,12 @@ export async function ejecutarPaso(
   }
   await realizarAccion(pagina, paso, paso.accion, recursos);
 
-  await esperarVisible(pagina, selectorDeRenderizado);
-  if (paso.esperar.milisegundos) await pausar(paso.esperar.milisegundos);
+  const { sinDatos, milisegundos } = paso.esperar;
+  let motivo: string | undefined;
+  if (sinDatos) motivo = await esperarDatosOVacio(pagina, selectorDeRenderizado, sinDatos);
+  else await esperarVisible(pagina, selectorDeRenderizado);
+  if (milisegundos) await pausar(milisegundos);
+  return motivo;
 }
 
 export async function recorrerCarrusel<T>(
@@ -454,6 +483,24 @@ async function esperarVisible(pagina: Page, selector: string): Promise<void> {
   await pagina.locator(selector).filter({ visible: true }).first().waitFor();
 }
 
+async function esperarDatosOVacio(
+  pagina: Page,
+  selector: string,
+  sinDatos: { selector: string; motivo: string },
+): Promise<string | undefined> {
+  const datos = pagina.locator(selector).filter({ visible: true });
+  const vacio = pagina.locator(sinDatos.selector).filter({ visible: true });
+  await datos.or(vacio).first().waitFor();
+  try {
+    await datos.first().waitFor({ timeout: MARGEN_ANTES_DE_DARLO_POR_VACIO });
+    return undefined;
+  } catch (error) {
+    if (!(error instanceof errors.TimeoutError)) throw error;
+  }
+  await vacio.first().waitFor();
+  return (await datos.count()) > 0 ? undefined : sinDatos.motivo;
+}
+
 async function esperarDiapositiva(diapositivas: Locator, anterior?: number): Promise<number> {
   const limite = Date.now() + LIMITE_CAMBIO_DE_DIAPOSITIVA;
   let visibles: number[] = [];
@@ -617,6 +664,21 @@ function exigirPatron(origen: string, patron: string): void {
 
 export function exigirTexto(origen: string, campo: string, texto: string): void {
   if (!texto?.trim()) throw new Error(`${origen} declara un control con «${campo}» vacío`);
+}
+
+function exigirSinDatosBienDeclarado(flujo: Flujo, indice: number): void {
+  const { id, esperar, requiereDatosDe } = flujo.pasos[indice]!;
+  const { sinDatos } = esperar;
+  if (sinDatos && !(sinDatos.selector.trim() && sinDatos.motivo.trim())) {
+    throw new Error(`el paso ${id} declara «sinDatos» sin selector o sin motivo`);
+  }
+  if (requiereDatosDe === undefined) return;
+  const anterior = flujo.pasos.slice(0, indice).find((paso) => paso.id === requiereDatosDe);
+  if (!anterior?.esperar.sinDatos) {
+    throw new Error(
+      `el paso ${id} requiere los datos de «${requiereDatosDe}», que no es un paso anterior con «sinDatos»`,
+    );
+  }
 }
 
 function exigirPrefijosDistintos(paso: Paso): void {

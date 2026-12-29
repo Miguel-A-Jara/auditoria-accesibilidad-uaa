@@ -2,7 +2,12 @@ import type { Browser, Page } from 'playwright';
 import { prepararAnonimizacion } from '../src/anonimizacion.ts';
 import { agruparPorPortal, recorrerPortal } from '../src/portales.ts';
 import { accionarControl, type PasoPreparado, recorrerCarrusel } from '../src/recorrido.ts';
-import type { AnonimizacionDeclarada, Flujo, SesionDeclarada } from '../src/tipos.ts';
+import type {
+  AnonimizacionDeclarada,
+  Flujo,
+  PasoNoAlcanzado,
+  SesionDeclarada,
+} from '../src/tipos.ts';
 import { CREDENCIALES, CURSO } from './portal-falso.ts';
 
 export const PRIVADO = 'Secreto';
@@ -28,6 +33,7 @@ export interface RecorridoLocal {
   estados: EstadoLocal[];
   pedidos: string[];
   mensajes: string[];
+  omitidos: PasoNoAlcanzado[];
   zonasSinCoincidencias: string[];
 }
 
@@ -39,6 +45,7 @@ export async function recorrerEnLocal(
 ): Promise<RecorridoLocal> {
   const pedidos: string[] = [];
   const estados: EstadoLocal[] = [];
+  const omitidos: PasoNoAlcanzado[] = [];
   const conRespuestasLocales = {
     newContext: async (opciones: Parameters<Browser['newContext']>[0]) => {
       const contexto = await navegador.newContext(opciones);
@@ -64,6 +71,7 @@ export async function recorrerEnLocal(
     contexto: {},
     pausaMilisegundos: 0,
     informar: (mensaje) => mensajes.push(mensaje),
+    alOmitir: (omitido) => omitidos.push(omitido),
   });
   for await (const { pagina, paso, conSesion } of recorrido) {
     if (conSesion) await anonimo.leerValores(pagina, paso.id);
@@ -83,7 +91,13 @@ export async function recorrerEnLocal(
       ...(await probarProhibidos(pagina, paso)),
     });
   }
-  return { estados, pedidos, mensajes, zonasSinCoincidencias: anonimo.zonasSinCoincidencias() };
+  return {
+    estados,
+    pedidos,
+    mensajes,
+    omitidos,
+    zonasSinCoincidencias: anonimo.zonasSinCoincidencias(),
+  };
 }
 
 async function contarComponentes(pagina: Page, paso: PasoPreparado): Promise<number> {

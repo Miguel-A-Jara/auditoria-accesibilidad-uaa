@@ -9,6 +9,7 @@ export interface Ejecucion {
   iniciadaEn: string;
   finalizadaEn: string | null;
   flujos: string[];
+  pasosNoAlcanzados: PasoNoAlcanzado[];
   etiquetasAxe: string[];
   versiones: {
     herramienta: string;
@@ -24,6 +25,12 @@ export interface Ejecucion {
     altoVentana: number;
     temaColor: TemaColor;
   };
+}
+
+export interface PasoNoAlcanzado {
+  flujo: string;
+  paso: string;
+  motivo: string;
 }
 
 export interface EstadoCapturado {
@@ -89,7 +96,12 @@ export interface Paso {
   descripcion: string;
   accionesSinAuditar?: AccionSinAuditar[];
   accion: Accion;
-  esperar: { selector: string; milisegundos?: number };
+  requiereDatosDe?: string;
+  esperar: {
+    selector: string;
+    milisegundos?: number;
+    sinDatos?: { selector: string; motivo: string };
+  };
   componentes?: ComponenteDeclarado[];
   controlesProhibidos?: ControlProhibido[];
   ultimoPermitido?: boolean;

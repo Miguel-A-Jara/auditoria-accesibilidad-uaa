@@ -4,7 +4,7 @@ Herramienta de línea de comandos que audita la accesibilidad de los portales es
 
 Es el artefacto del Trabajo de Grado de Miguel Ángel Jara Acuña, Licenciatura en Ciencias Informáticas.
 
-**Estado actual:** recorre y audita los flujos del sitio institucional (T1 y T2), de eCampus (T3 a T5), de la UAApp web (T6 a T10) y del portal de pagos (T11). T9 y T11 necesitan una cuota pendiente. Los indicadores, la propuesta de correcciones y el informe están declarados, pero sin implementar.
+**Estado actual:** recorre y audita los flujos del sitio institucional (T1 y T2), de eCampus (T3 a T5), de la UAApp web (T6 a T10) y del portal de pagos (T11). Sin una cuota pendiente, T9 y T11-03 se auditan vacíos y T11-04 se omite. Los indicadores, la propuesta de correcciones y el informe están declarados, pero sin implementar.
 
 La herramienta solo lee: no realiza acciones que modifiquen datos en los portales.
 
@@ -143,6 +143,7 @@ La cadena de herramientas es [Vite+](https://viteplus.dev/guide/), instalada com
 Los flujos se declaran como datos en `flujos/`; agregar uno no requiere cambiar `src/`. Cada paso debe declarar en `esperar.selector` un elemento del contenido real que tiene que estar visible antes de auditar; sin él, el flujo no se ejecuta ([ADR 0013](docs/adr/0013-condicion-de-renderizado-obligatoria.md)). Un paso también puede declarar:
 
 - `componentes`, que se auditan aparte.
+- `esperar.sinDatos`, cómo se ve la pantalla cuando no hay datos, y `requiereDatosDe`, el paso anterior sin cuyos datos este se omite. Los pasos omitidos quedan en `pasosNoAlcanzados`, en `ejecucion.json` ([ADR 0050](docs/adr/0050-pasos-sin-datos.md)).
 - `accionesSinAuditar`, acciones previas que no producen una captura ([ADR 0026](docs/adr/0026-acciones-sin-auditar.md)).
 - `controlesProhibidos`, los controles que la herramienta se niega a accionar, por nombre exacto, patrón o selector. Un nombre admite una excepción, señalada por selector ([ADR 0048](docs/adr/0048-t11-04-cuota-seleccionada.md)). También se pueden declarar para todo el flujo ([ADR 0027](docs/adr/0027-prohibidos-sobre-el-elemento-real.md)).
 

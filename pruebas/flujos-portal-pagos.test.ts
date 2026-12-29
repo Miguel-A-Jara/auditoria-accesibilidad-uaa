@@ -26,7 +26,7 @@ const TOTAL =
 const icono = (nombre: string) =>
   `<ion-icon name="${nombre}" role="img" aria-label="${nombre}"></ion-icon>`;
 const DETALLE_VACIO = '<ion-row><ion-col>No se registran transacciones</ion-col></ion-row>';
-const DETALLE = `<ion-row class="row">${CELDAS}<ion-col class="col"><ion-button class="boton-eliminar" onclick="preguntar()">${icono('trash')}</ion-button></ion-col></ion-row>`;
+const DETALLE = `<ion-row class="row">${CELDAS}<ion-col class="col"><ion-button class="boton-eliminar" onclick="preguntar(this)">${icono('trash')}</ion-button></ion-col></ion-row>`;
 const PREGUNTA = '<button class="secondary">No</button><button onclick="quitarCuota()">Si</button>';
 const FILA = `<ion-row class="row"><ion-col class="col"><ion-checkbox role="checkbox" aria-checked="false" onclick="marcar(this)"></ion-checkbox></ion-col>${CELDAS}</ion-row>`;
 const AVISO_VACIO = '<ion-row><ion-col>No se registran vencimientos</ion-col></ion-row>';
@@ -111,13 +111,20 @@ const armarAplicacion = (ventana: string, alAceptar: string) => {
     function aceptar() {
       if (!document.querySelector('ion-modal [aria-checked="true"]')) return;
       ${alAceptar};
+      const marcadas = document.querySelectorAll('ion-modal [aria-checked="true"]').length;
       document.querySelector('ion-modal').remove();
-      mostrarDetalle(conCuota, monto);
+      mostrarDetalle(conCuota.repeat(marcadas), monto);
     }
-    const preguntar = () => agregar('ion-alert', pregunta);
+    let elegida;
+    const preguntar = (boton) => {
+      elegida = boton.closest('ion-row');
+      agregar('ion-alert', pregunta);
+    };
     function quitarCuota() {
       document.querySelector('ion-alert').remove();
-      mostrarDetalle(detalleVacio, '0');
+      if (elegida.nextElementSibling) return;
+      elegida.remove();
+      if (!detalle.children.length) mostrarDetalle(detalleVacio, '0');
     }
     function salir() {
       document.title = document.querySelector('.boton-eliminar') ? 'con cuota' : 'sin cuota';
@@ -179,7 +186,7 @@ describe('flujo del portal de pagos, con una aplicación local que lo imita', ()
       ['T11-04', true],
     ]);
     expect(recorrido.mensajes.slice(-4)).toEqual([
-      expect.stringContaining('ion-button.boton-eliminar» en la posición 1'),
+      expect.stringContaining('ion-button.boton-eliminar» en la última posición'),
       'Acción sin auditar, antes de cerrar la sesión: clic en el control «Si»',
       'La selección se deshizo en el portal «portal-pagos»',
       'Sesión cerrada en el portal «portal-pagos»',
@@ -298,6 +305,27 @@ describe('flujo del portal de pagos, con una aplicación local que lo imita', ()
     expect(html.slice(html.indexOf('<app-details>'))).toContain(
       '<ion-col class="col">Xxxxxxx</ion-col>',
     );
+  }, 30_000);
+
+  it.concurrent('con varias cuotas selecciona solo la primera', async () => {
+    const { estados } = await recorrer(VENTANA.replace(FILA, FILA.repeat(3)));
+    expect(estados.at(-1)!.paso).toBe('T11-04');
+    expect(estados.at(-1)!.html.match(/<ion-button class="boton-eliminar"/g)).toHaveLength(1);
+  }, 30_000);
+
+  it.concurrent('falla si queda más de una cuota en el detalle, y las quita todas', async () => {
+    const mensajes: string[] = [];
+    const alAceptar =
+      "document.querySelectorAll('ion-modal ion-checkbox').forEach((casilla) => casilla.setAttribute('aria-checked', 'true'))";
+    const dosCuotas = VENTANA.replace(FILA, FILA.repeat(2));
+    await expect(recorrer(dosCuotas, { mensajes, alAceptar })).rejects.toThrow(
+      'el paso T11-04 muestra 2 elementos',
+    );
+    expect(mensajes.filter((mensaje) => mensaje.includes('«Si»'))).toHaveLength(2);
+    expect(mensajes.slice(-2)).toEqual([
+      'La selección se deshizo en el portal «portal-pagos»',
+      'Sesión cerrada en el portal «portal-pagos»',
+    ]);
   }, 30_000);
 
   it.concurrent('sin cuotas audita la ventana vacía y omite T11-04', async () => {

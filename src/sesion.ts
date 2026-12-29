@@ -165,15 +165,18 @@ export function prepararSesion(
     if (!cierre.deshacer) return;
     const { visible, controles } = cierre.deshacer;
     const seleccion = visibles(pagina, visible);
-    if ((await seleccion.count()) === 0) return;
+    const cantidad = await seleccion.count();
+    if (cantidad === 0) return;
     try {
-      for (const control of controles) {
-        informar(
-          `Acción sin auditar, antes de cerrar la sesión: clic en el control ${describirControl(control)}`,
-        );
-        await accionarControl(pagina, control, prohibidos);
+      for (let quedan = cantidad; quedan > 0; quedan -= 1) {
+        for (const control of controles) {
+          informar(
+            `Acción sin auditar, antes de cerrar la sesión: clic en el control ${describirControl(control)}`,
+          );
+          await accionarControl(pagina, control, prohibidos);
+        }
+        await seleccion.nth(quedan - 1).waitFor({ state: 'hidden' });
       }
-      await seleccion.first().waitFor({ state: 'hidden' });
       informar(`La selección se deshizo en el portal «${portal}»`);
     } catch {
       informar(`Aviso: no se pudo deshacer la selección en el portal «${portal}». Revísala a mano`);

@@ -144,6 +144,7 @@ Los flujos se declaran como datos en `flujos/`; agregar uno no requiere cambiar 
 
 - `componentes`, que se auditan aparte.
 - `esperar.sinDatos`, cómo se ve la pantalla cuando no hay datos, y `requiereDatosDe`, el paso anterior sin cuyos datos este se omite. Los pasos omitidos quedan en `pasosNoAlcanzados`, en `ejecucion.json` ([ADR 0050](docs/adr/0050-pasos-sin-datos.md)).
+- `esperar.unico`, para que el paso falle si el selector coincide con más de un elemento visible ([ADR 0051](docs/adr/0051-una-sola-cuota.md)).
 - `accionesSinAuditar`, acciones previas que no producen una captura ([ADR 0026](docs/adr/0026-acciones-sin-auditar.md)).
 - `controlesProhibidos`, los controles que la herramienta se niega a accionar, por nombre exacto, patrón o selector. Un nombre admite una excepción, señalada por selector ([ADR 0048](docs/adr/0048-t11-04-cuota-seleccionada.md)). También se pueden declarar para todo el flujo ([ADR 0027](docs/adr/0027-prohibidos-sobre-el-elemento-real.md)).
 

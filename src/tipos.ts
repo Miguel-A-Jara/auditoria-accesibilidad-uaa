@@ -100,6 +100,7 @@ export interface Paso {
   esperar: {
     selector: string;
     milisegundos?: number;
+    unico?: boolean;
     sinDatos?: { selector: string; motivo: string };
   };
   componentes?: ComponenteDeclarado[];

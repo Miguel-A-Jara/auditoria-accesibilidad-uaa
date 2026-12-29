@@ -152,11 +152,12 @@ export async function ejecutarPaso(
   }
   await realizarAccion(pagina, paso, paso.accion, recursos);
 
-  const { sinDatos, milisegundos } = paso.esperar;
+  const { sinDatos, milisegundos, unico } = paso.esperar;
   let motivo: string | undefined;
   if (sinDatos) motivo = await esperarDatosOVacio(pagina, selectorDeRenderizado, sinDatos);
   else await esperarVisible(pagina, selectorDeRenderizado);
   if (milisegundos) await pausar(milisegundos);
+  if (unico && !motivo) await exigirUnico(pagina, paso.id, selectorDeRenderizado);
   return motivo;
 }
 
@@ -481,6 +482,14 @@ function vigilarEnLaPagina({
 
 async function esperarVisible(pagina: Page, selector: string): Promise<void> {
   await pagina.locator(selector).filter({ visible: true }).first().waitFor();
+}
+
+async function exigirUnico(pagina: Page, paso: string, selector: string): Promise<void> {
+  const cantidad = await pagina.locator(selector).filter({ visible: true }).count();
+  if (cantidad === 1) return;
+  throw new Error(
+    `el paso ${paso} muestra ${cantidad} elementos «${selector}» y tenía que ser uno`,
+  );
 }
 
 async function esperarDatosOVacio(

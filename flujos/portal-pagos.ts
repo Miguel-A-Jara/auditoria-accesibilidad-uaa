@@ -38,7 +38,7 @@ export const sesion = {
     deshacer: {
       visible: `${ELIMINAR_LA_CUOTA}, ion-alert`,
       controles: [
-        { selector: ELIMINAR_LA_CUOTA, posicion: 1, motivo: SIN_NOMBRE },
+        { selector: ELIMINAR_LA_CUOTA, posicion: 'ultimo', motivo: SIN_NOMBRE },
         { rol: 'button', nombre: 'Si' },
       ],
     },
@@ -138,6 +138,7 @@ export const flujos = [
         },
         esperar: {
           selector: `body:not(:has(ion-loading, ion-modal)) ${ELIMINAR_LA_CUOTA}`,
+          unico: true,
         },
         ultimoPermitido: true,
       },

@@ -109,7 +109,11 @@ export type Control =
   | { rol: Rol; patron: string }
   | { selector: string; posicion: number | 'ultimo'; motivo: string };
 
-export type ControlProhibido = string | { patron: string } | { selector: string };
+export type ControlProhibido =
+  | string
+  | { patron: string }
+  | { selector: string }
+  | { nombre: string; salvo: string };
 
 export type ComponenteDeclarado = CarruselDeclarado | AficheDeclarado;
 
@@ -144,8 +148,10 @@ export interface SesionDeclarada {
     texto?: string;
     direccion?: string;
     ventana?: { visible: string; cerrar: Control };
+    deshacer?: { visible: string; controles: Control[] };
     llegada: string;
   };
+  lecturasPermitidas?: string[];
   controlesProhibidos?: ControlProhibido[];
 }
 

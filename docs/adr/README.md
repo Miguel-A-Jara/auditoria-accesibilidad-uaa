@@ -32,7 +32,7 @@ Un ADR aceptado no se reescribe. Si una decisión cambia, se escribe un ADR nuev
 | [0024](0024-anonimizar-en-el-navegador.md) | La anonimización se hace en el navegador, antes de auditar y de capturar | Aceptada; la implementa 0030 |
 | [0025](0025-tres-formas-de-senalar-un-control.md) | Un control se señala por nombre exacto, por patrón anclado o por selector y posición | Aceptada |
 | [0026](0026-acciones-sin-auditar.md) | Las acciones que no producen un estado se declaran como acciones sin auditar | Aceptada |
-| [0027](0027-prohibidos-sobre-el-elemento-real.md) | Los controles prohibidos se comprueban sobre el elemento real, justo antes de cada clic | Aceptada; 0028 la extiende al inicio y al cierre de sesión |
+| [0027](0027-prohibidos-sobre-el-elemento-real.md) | Los controles prohibidos se comprueban sobre el elemento real, justo antes de cada clic | Aceptada; 0028 la extiende al inicio y al cierre de sesión y 0048 admite una excepción por selector |
 | [0028](0028-sesion-por-portal-sin-guardarla.md) | La herramienta inicia y cierra la sesión de cada portal, una vez por ejecución y sin guardarla | Aceptada |
 | [0029](0029-configuracion-local-validada.md) | Las credenciales y el curso vienen de una configuración local validada, y ningún mensaje los muestra | Aceptada; 0030 exige `UAA_CURSO_ID` siempre que haya sesión |
 | [0030](0030-zonas-y-valores-de-la-sesion.md) | La anonimización combina zonas declaradas por portal y valores leídos de la sesión | Aceptada; 0038 y 0042 agregan las pantallas sin datos y 0041 limita dónde se buscan los valores |
@@ -41,15 +41,17 @@ Un ADR aceptado no se reescribe. Si una decisión cambia, se escribe un ADR nuev
 | [0033](0033-colores-de-la-malla.md) | T8-02 conserva los colores de las filas de la malla | Aceptada |
 | [0034](0034-espera-cualquier-elemento-visible.md) | Un paso está listo cuando cualquier elemento que coincide es visible | Aceptada |
 | [0035](0035-pantalla-lista-en-la-uaapp-web.md) | Los pasos con sesión de la UAApp web esperan a que la pantalla esté lista | Aceptada; 0039 exige que no quede relleno |
-| [0036](0036-cerrar-la-ventana-antes-de-la-sesion.md) | La ventana de T11-03 se cierra antes de cerrar la sesión | Aceptada; 0040 cambia cómo se detecta la ventana |
-| [0037](0037-ventana-de-pagos-ya-abierta.md) | T11-03 espera a que la ventana termine de abrirse | Aceptada; 0044 agrega una fila de la tabla a la espera |
+| [0036](0036-cerrar-la-ventana-antes-de-la-sesion.md) | La ventana de T11-03 se cierra antes de cerrar la sesión | Aceptada; 0040 cambia cómo se detecta la ventana y 0048 agrega deshacer la selección |
+| [0037](0037-ventana-de-pagos-ya-abierta.md) | T11-03 espera a que la ventana termine de abrirse | Aceptada; 0044 y 0048 precisan qué se espera de la tabla |
 | [0038](0038-contenido-sin-zona.md) | Un paso no se guarda si muestra contenido que ninguna zona cubre | Aceptada; 0042 reemplaza cómo se detecta el contenido |
 | [0039](0039-sin-indicadores-de-carga.md) | T4-02, T9-01, T9-02 y T10-02 esperan a que no quede ningún indicador de carga | Aceptada; 0046 agrega T4-03, T4-04, T4-05 y T5-02, y 0047 agrega la cuota a T9-01 y T9-02 |
 | [0040](0040-ventana-por-su-contenedor.md) | La ventana de T11-03 se detecta por su contenedor | Aceptada |
 | [0041](0041-valores-solo-con-sesion.md) | Los valores de la sesión solo se buscan en los portales que la abren | Aceptada |
 | [0042](0042-estructura-vacia-conocida.md) | Una pantalla relevada sin datos se compara con su estructura vacía | Aceptada; 0047 quita T9-02 |
 | [0043](0043-enlaces-e-imagenes-del-contenido.md) | En eCampus se enmascaran también los enlaces y las imágenes del contenido | Aceptada |
-| [0044](0044-t11-03-espera-una-fila.md) | T11-03 espera una fila de la tabla de cuotas | Aceptada |
+| [0044](0044-t11-03-espera-una-fila.md) | T11-03 espera una fila de la tabla de cuotas | Reemplazada por 0048 |
 | [0045](0045-numero-de-usuario-del-autor.md) | En eCampus se enmascara el número de usuario del autor de un aviso | Aceptada |
 | [0046](0046-indice-del-curso-cargado.md) | T4-03, T4-04, T4-05 y T5-02 esperan a que el índice del curso esté completo | Aceptada |
 | [0047](0047-t9-con-una-cuota-pendiente.md) | T9-01 y T9-02 esperan y enmascaran la cuota pendiente | Aceptada |
+| [0048](0048-t11-04-cuota-seleccionada.md) | T11-04 selecciona la cuota, audita el detalle y deshace la selección | Aceptada |
+| [0049](0049-solo-lecturas-en-el-portal-de-pagos.md) | En el portal de pagos solo se permiten lecturas después de iniciar sesión | Aceptada |

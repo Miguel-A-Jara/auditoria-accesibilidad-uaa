@@ -12,6 +12,7 @@ import {
   type SesionDelRecorrido,
   ubicarControl,
 } from './recorrido.ts';
+import { permitirSoloLecturas } from './red.ts';
 import type { Campo, Control, ControlProhibido, SesionDeclarada } from './tipos.ts';
 
 const SELECTOR_DE_VERIFICACION = [
@@ -41,6 +42,7 @@ export interface SesionDelPortal extends SesionDelRecorrido {
 
 export function validarSesion(sesion: SesionDeclarada): void {
   const { portal, inicio, caducada, cierre, controlesProhibidos = [] } = sesion;
+  const { lecturasPermitidas = [] } = sesion;
   const origen = `la sesión del portal «${portal}»`;
   for (const campo of [inicio.usuario, inicio.contrasena]) {
     if ('nombre' in campo) exigirTexto(origen, 'nombre', campo.nombre);
@@ -56,6 +58,7 @@ export function validarSesion(sesion: SesionDeclarada): void {
     ...('comprobarEn' in caducada && caducada.comprobarEn !== undefined
       ? [caducada.comprobarEn]
       : []),
+    ...lecturasPermitidas,
     ...(cierre.direccion === undefined ? [] : [cierre.direccion]),
   ];
   for (const direccion of direcciones) {
@@ -65,10 +68,12 @@ export function validarSesion(sesion: SesionDeclarada): void {
   for (const llegada of [inicio.llegada, cierre.llegada]) exigirTexto(origen, 'llegada', llegada);
   for (const prohibido of controlesProhibidos) exigirProhibidoBienDeclarado(origen, prohibido);
   if (cierre.ventana) exigirTexto(origen, 'visible', cierre.ventana.visible);
+  if (cierre.deshacer) exigirTexto(origen, 'visible', cierre.deshacer.visible);
   const controles = [
     inicio.enviar,
     cierre.control,
     ...(cierre.ventana ? [cierre.ventana.cerrar] : []),
+    ...(cierre.deshacer?.controles ?? []),
   ];
   for (const control of controles) {
     exigirControlBienDeclarado(origen, control);
@@ -92,6 +97,7 @@ export function prepararSesion(
 ): SesionDelPortal {
   const { portal, inicio, caducada, cierre } = declarada;
   let estado: 'sin iniciar' | 'enviada' | 'abierta' | 'cerrada' = 'sin iniciar';
+  let exigirSoloLecturas = () => {};
   const enviosSinRespuesta = new Set<Request>();
   const codigosDelEnvio = new Set<number>();
   pagina.on('request', (pedido) => {
@@ -155,11 +161,31 @@ export function prepararSesion(
     await abierta.first().waitFor({ state: 'hidden' });
   };
 
+  const deshacerSeleccion = async (prohibidos: ControlProhibido[]) => {
+    if (!cierre.deshacer) return;
+    const { visible, controles } = cierre.deshacer;
+    const seleccion = visibles(pagina, visible);
+    if ((await seleccion.count()) === 0) return;
+    try {
+      for (const control of controles) {
+        informar(
+          `Acción sin auditar, antes de cerrar la sesión: clic en el control ${describirControl(control)}`,
+        );
+        await accionarControl(pagina, control, prohibidos);
+      }
+      await seleccion.first().waitFor({ state: 'hidden' });
+      informar(`La selección se deshizo en el portal «${portal}»`);
+    } catch {
+      informar(`Aviso: no se pudo deshacer la selección en el portal «${portal}». Revísala a mano`);
+    }
+  };
+
   const accionarCierre = async (controlesProhibidos: ControlProhibido[]) => {
     const prohibidos = reunir(controlesProhibidos).filter(
       (prohibido) => !declaraElCierre(declarada, prohibido),
     );
     await cerrarVentana(prohibidos);
+    await deshacerSeleccion(prohibidos);
     await exigirTextoDelCierre(pagina, declarada);
     await accionarControlUnico(pagina, cierre.control, prohibidos);
     await visibles(pagina, cierre.llegada).first().waitFor();
@@ -167,6 +193,7 @@ export function prepararSesion(
 
   return {
     estaAbierta: () => estado === 'abierta',
+    exigirSoloLecturas: () => exigirSoloLecturas(),
 
     async comprobarTrasLaEspera() {
       if (estado !== 'abierta' || !('direccion' in caducada) || !caducada.comprobarEn) return;
@@ -194,9 +221,16 @@ export function prepararSesion(
       }
       await esperarLlegada(pagina, declarada, describirEnvio);
       estado = 'abierta';
+      if (declarada.lecturasPermitidas) {
+        exigirSoloLecturas = await permitirSoloLecturas(
+          pagina.context(),
+          declarada.lecturasPermitidas,
+        );
+      }
     },
 
     async exigirVigente(paso) {
+      exigirSoloLecturas();
       if (estado !== 'abierta') return;
       const seMuestra = await muestraElInicio().catch(() => {
         throw new Error(

@@ -149,7 +149,9 @@ export interface SesionDeclarada {
   controlesProhibidos?: ControlProhibido[];
 }
 
-export type SenalDeCaducidad = { direccion: string } | { visible: string; ausente: string };
+export type SenalDeCaducidad =
+  | { direccion: string; comprobarEn?: string }
+  | { visible: string; ausente: string };
 
 export type Campo = { nombre: string } | { selector: string };
 

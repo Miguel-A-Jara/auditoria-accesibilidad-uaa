@@ -53,6 +53,9 @@ export function validarSesion(sesion: SesionDeclarada): void {
   const direcciones = [
     inicio.direccion,
     ...('direccion' in caducada ? [caducada.direccion] : []),
+    ...('comprobarEn' in caducada && caducada.comprobarEn !== undefined
+      ? [caducada.comprobarEn]
+      : []),
     ...(cierre.direccion === undefined ? [] : [cierre.direccion]),
   ];
   for (const direccion of direcciones) {
@@ -164,6 +167,16 @@ export function prepararSesion(
 
   return {
     estaAbierta: () => estado === 'abierta',
+
+    async comprobarTrasLaEspera() {
+      if (estado !== 'abierta' || !('direccion' in caducada) || !caducada.comprobarEn) return;
+      await pagina.goto(caducada.comprobarEn, { waitUntil: 'load' }).catch(() => {});
+      await visibles(pagina, inicio.llegada)
+        .or(ubicarCampo(pagina, inicio.usuario).filter({ visible: true }))
+        .first()
+        .waitFor()
+        .catch(() => {});
+    },
 
     async iniciar(controlesProhibidos) {
       if (estado !== 'sin iniciar') {

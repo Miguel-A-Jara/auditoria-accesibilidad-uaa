@@ -1,5 +1,5 @@
 import { setTimeout as pausar } from 'node:timers/promises';
-import type { ElementHandle, JSHandle, Locator, Page } from 'playwright';
+import { type ElementHandle, errors, type JSHandle, type Locator, type Page } from 'playwright';
 import type { Accion, CarruselDeclarado, Control, ControlProhibido, Flujo, Paso } from './tipos.ts';
 
 const MARCADOR_DE_CURSO = '{curso}';
@@ -52,6 +52,7 @@ export type PasoPreparado = Paso & Required<Pick<Paso, 'controlesProhibidos'>>;
 export interface SesionDelRecorrido {
   iniciar: (controlesProhibidos: ControlProhibido[]) => Promise<void>;
   exigirVigente: (paso: Paso) => Promise<void>;
+  comprobarTrasLaEspera: () => Promise<void>;
 }
 
 export interface RecursosDelRecorrido {
@@ -99,6 +100,9 @@ export async function* recorrerFlujo(
     if (indice > 0) await pausar(pausaMilisegundos);
     try {
       await ejecutarPaso(pagina, paso, pausaMilisegundos, recursos);
+    } catch (error) {
+      if (error instanceof errors.TimeoutError) await recursos.sesion?.comprobarTrasLaEspera();
+      throw error;
     } finally {
       await recursos.sesion?.exigirVigente(paso);
     }

@@ -96,6 +96,23 @@ describe('validarFlujo', () => {
   });
 });
 
+describe('validarFlujo con pasos que pueden no tener datos', () => {
+  const sinDatos = { selector: '.aviso', motivo: 'sin datos' };
+  const segundo = { ...crearPaso('P1-02', { selector: 'main' }), requiereDatosDe: 'P1-01' };
+
+  it('acepta un paso que requiere los datos de uno anterior', () => {
+    const primero = crearPaso('P1-01', { selector: 'main', sinDatos });
+    expect(() => validarFlujo(crearFlujo(primero, segundo))).not.toThrow();
+  });
+
+  it('rechaza un requisito que no puede faltar y un «sinDatos» incompleto', () => {
+    const primero = crearPaso('P1-01', { selector: 'main' });
+    expect(() => validarFlujo(crearFlujo(primero, segundo))).toThrow('requiere los datos de');
+    const vacio = crearPaso('P1-01', { selector: 'main', sinDatos: { ...sinDatos, motivo: ' ' } });
+    expect(() => validarFlujo(crearFlujo(vacio))).toThrow('sin motivo');
+  });
+});
+
 describe('validarFlujo con controles prohibidos', () => {
   it('acepta un clic en un control que no está en la lista', () => {
     expect(() =>

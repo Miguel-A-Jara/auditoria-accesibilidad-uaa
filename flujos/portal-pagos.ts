@@ -1,7 +1,12 @@
 import type { AnonimizacionDeclarada, Flujo, SesionDeclarada } from '../src/tipos.ts';
 
 const INICIO_DE_SESION = 'https://pagos.uaa.edu.py/login';
-const FILAS_DE_CUOTAS = 'app-details ion-row.title ~ ion-row:not(.row_total) ion-col';
+const CASILLA_DE_LA_CUOTA = 'app-details ion-row.row:not(.row_total) ion-checkbox';
+const ACEPTAR_LA_CUOTA = `ion-modal app-details:has(ion-row.row:not(.row_total) ion-checkbox) ion-footer ion-button:has(ion-icon[name="checkmark-outline"])`;
+const ELIMINAR_LA_CUOTA = 'app-procesar-pago ion-row.row:not(.row_total) ion-button.boton-eliminar';
+const AVISO_SIN_CUOTAS =
+  'app-details ion-row.title ~ ion-row:not(.row_total) ion-col:has-text("No se registran vencimientos")';
+const SIN_NOMBRE = 'el control no tiene nombre accesible';
 const VENTANA_DE_CUOTAS = 'ion-modal app-details';
 const VENTANA_YA_ABIERTA =
   'body:not(:has(ion-loading)) ion-modal:not(:has(ion-backdrop[style*="pointer-events"]))';
@@ -30,8 +35,19 @@ export const sesion = {
     },
     texto: 'Salir',
     ventana: { visible: VENTANA_DE_CUOTAS, cerrar: { rol: 'button', patron: '(?:.+ )?Cancelar' } },
+    deshacer: {
+      visible: `${ELIMINAR_LA_CUOTA}, ion-alert`,
+      controles: [
+        { selector: ELIMINAR_LA_CUOTA, posicion: 'ultimo', motivo: SIN_NOMBRE },
+        { rol: 'button', nombre: 'Si' },
+      ],
+    },
     llegada: 'app-login ion-input[name=user]',
   },
+  lecturasPermitidas: [
+    'https://pagos.uaa.edu.py/',
+    'https://pagos.uaa.edu.py:8043/api/alumno/GetVencimientosPendientes',
+  ],
   controlesProhibidos: [{ selector: SALIR_EN_LA_LISTA }, { selector: SALIR_EN_LA_CABECERA }],
 } satisfies SesionDeclarada;
 
@@ -41,11 +57,15 @@ export const anonimizacion = {
     { selector: 'app-menu ion-menu ion-header h6 strong', texto: true },
     { selector: 'app-procesar-pago .total-importe', texto: true },
     {
-      selector: 'app-procesar-pago ion-row.title ~ ion-row:not(.row_total) ion-col',
+      selector: 'app-procesar-pago ion-row.row:not(.row_total) ion-col:not(:has(ion-button))',
       texto: true,
     },
     { selector: 'ion-modal app-details .total-importe', texto: true },
-    { selector: `ion-modal ${FILAS_DE_CUOTAS}`, texto: true },
+    {
+      selector:
+        'ion-modal app-details ion-row.row:not(.row_total) ion-col.col:not(:has(ion-checkbox))',
+      texto: true,
+    },
   ],
   valores: [
     { dato: 'nombre', almacenamiento: 'username' },
@@ -66,7 +86,9 @@ export const flujos = [
       'Pagos sin contraseña',
       'Realizar pago con tarjeta',
       'Realizar pago con ZIMPLE',
-      'Aceptar',
+      { patron: '(?:.+ )?Realizar pago.*' },
+      { selector: 'app-procesar-pago ion-button.boton-realizar-pago' },
+      { nombre: 'Aceptar', salvo: ACEPTAR_LA_CUOTA },
     ],
     pasos: [
       {
@@ -86,9 +108,38 @@ export const flujos = [
       },
       {
         id: 'T11-03',
-        descripcion: 'Ventana «Selección de cuotas a abonar», sin aceptar',
+        descripcion: 'Ventana «Selección de cuotas a abonar», sin marcar ninguna',
         accion: { tipo: 'clic', rol: 'button', patron: '(?:add outline )?Vencimientos de cuotas' },
-        esperar: { selector: `${VENTANA_YA_ABIERTA} ${FILAS_DE_CUOTAS}` },
+        esperar: {
+          selector: `${VENTANA_YA_ABIERTA} ${CASILLA_DE_LA_CUOTA}`,
+          sinDatos: {
+            selector: `${VENTANA_YA_ABIERTA} ${AVISO_SIN_CUOTAS}`,
+            motivo: 'sin cuota pendiente',
+          },
+        },
+      },
+      {
+        id: 'T11-04',
+        requiereDatosDe: 'T11-03',
+        descripcion: 'Cuota seleccionada en «Detalles del pago», sin pagar',
+        accionesSinAuditar: [
+          {
+            tipo: 'clic',
+            selector: `ion-modal ${CASILLA_DE_LA_CUOTA}`,
+            posicion: 1,
+            motivo: SIN_NOMBRE,
+          },
+        ],
+        accion: {
+          tipo: 'clic',
+          selector: ACEPTAR_LA_CUOTA,
+          posicion: 1,
+          motivo: '«Aceptar» está prohibido por nombre, salvo este botón',
+        },
+        esperar: {
+          selector: `body:not(:has(ion-loading, ion-modal)) ${ELIMINAR_LA_CUOTA}`,
+          unico: true,
+        },
         ultimoPermitido: true,
       },
     ],

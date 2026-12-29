@@ -103,6 +103,7 @@ describe('auditar', { timeout: 30_000 }, () => {
     const ejecucion = await leerJson<Ejecucion>(id!, 'ejecucion.json');
     expect(ejecucion.flujos).toEqual(['P3', 'P4', 'P5']);
     expect(ejecucion.finalizadaEn).not.toBeNull();
+    expect(ejecucion.pasosNoAlcanzados).toEqual([]);
     const formulario = await leerJson<EstadoCapturado>(id!, 'P4', 'P4-01', 'estado.json');
     const curso = await leerJson<EstadoCapturado>(id!, 'P4', 'P4-03', 'estado.json');
     expect([formulario.requiereSesion, curso.requiereSesion]).toEqual([false, true]);

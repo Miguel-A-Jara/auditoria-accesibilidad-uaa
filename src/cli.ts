@@ -43,6 +43,7 @@ import type {
   EstadoCapturado,
   Flujo,
   Paso,
+  PasoNoAlcanzado,
   Portal,
   SesionDeclarada,
   Severidad,
@@ -166,7 +167,8 @@ async function auditar(portales: PortalPorRecorrer[], pausaMilisegundos: number)
       const anonimizacion = prepararAnonimizacion(grupo.anonimizacion, conocidos, (mensaje) =>
         console.warn(`  Aviso: ${mensaje}`),
       );
-      for await (const alcanzado of recorrerPortal(navegador, grupo, opciones)) {
+      const alOmitir = (omitido: PasoNoAlcanzado) => ejecucion.pasosNoAlcanzados.push(omitido);
+      for await (const alcanzado of recorrerPortal(navegador, grupo, { ...opciones, alOmitir })) {
         const { paso } = alcanzado;
         for (const accion of paso.accionesSinAuditar ?? []) {
           console.log(`Acción sin auditar, antes de ${paso.id}: ${describirAccion(accion)}`);
@@ -215,6 +217,7 @@ async function describirEjecucion(
     iniciadaEn: inicio,
     finalizadaEn: null,
     flujos: portales.flatMap(({ flujos }) => flujos.map(({ codigo }) => codigo)),
+    pasosNoAlcanzados: [],
     etiquetasAxe: ETIQUETAS_AXE,
     versiones: {
       herramienta: await leerVersion(join(RAIZ, 'package.json')),

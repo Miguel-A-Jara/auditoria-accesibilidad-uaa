@@ -9,6 +9,7 @@ export interface Ejecucion {
   iniciadaEn: string;
   finalizadaEn: string | null;
   flujos: string[];
+  pasosNoAlcanzados: PasoNoAlcanzado[];
   etiquetasAxe: string[];
   versiones: {
     herramienta: string;
@@ -24,6 +25,12 @@ export interface Ejecucion {
     altoVentana: number;
     temaColor: TemaColor;
   };
+}
+
+export interface PasoNoAlcanzado {
+  flujo: string;
+  paso: string;
+  motivo: string;
 }
 
 export interface EstadoCapturado {
@@ -89,7 +96,13 @@ export interface Paso {
   descripcion: string;
   accionesSinAuditar?: AccionSinAuditar[];
   accion: Accion;
-  esperar: { selector: string; milisegundos?: number };
+  requiereDatosDe?: string;
+  esperar: {
+    selector: string;
+    milisegundos?: number;
+    unico?: boolean;
+    sinDatos?: { selector: string; motivo: string };
+  };
   componentes?: ComponenteDeclarado[];
   controlesProhibidos?: ControlProhibido[];
   ultimoPermitido?: boolean;
@@ -109,7 +122,11 @@ export type Control =
   | { rol: Rol; patron: string }
   | { selector: string; posicion: number | 'ultimo'; motivo: string };
 
-export type ControlProhibido = string | { patron: string } | { selector: string };
+export type ControlProhibido =
+  | string
+  | { patron: string }
+  | { selector: string }
+  | { nombre: string; salvo: string };
 
 export type ComponenteDeclarado = CarruselDeclarado | AficheDeclarado;
 
@@ -144,12 +161,16 @@ export interface SesionDeclarada {
     texto?: string;
     direccion?: string;
     ventana?: { visible: string; cerrar: Control };
+    deshacer?: { visible: string; controles: Control[] };
     llegada: string;
   };
+  lecturasPermitidas?: string[];
   controlesProhibidos?: ControlProhibido[];
 }
 
-export type SenalDeCaducidad = { direccion: string } | { visible: string; ausente: string };
+export type SenalDeCaducidad =
+  | { direccion: string; comprobarEn?: string }
+  | { visible: string; ausente: string };
 
 export type Campo = { nombre: string } | { selector: string };
 

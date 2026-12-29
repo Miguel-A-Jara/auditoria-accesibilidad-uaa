@@ -23,7 +23,7 @@ export const sesion = {
     enviar: { rol: 'button', nombre: 'Iniciar Sesión' },
     llegada: NOTICIAS_DEL_INICIO,
   },
-  caducada: { direccion: `${UAAPP}/login` },
+  caducada: { direccion: `${UAAPP}/login`, comprobarEn: `${UAAPP}/home` },
   cierre: {
     control: {
       selector: CERRAR_SESION,
@@ -35,6 +35,9 @@ export const sesion = {
   },
   controlesProhibidos: [{ selector: CERRAR_SESION }],
 } satisfies SesionDeclarada;
+
+const SIN_CUOTA = 'sin cuota pendiente';
+const CELDAS_DE_CUOTAS = 'app-vencimientocuota .main-content ion-row.header ~ ion-row ion-col';
 
 const ZONAS_DE_TEXTO = [
   'app-home ion-label.texto-usuario',
@@ -57,6 +60,7 @@ const ZONAS_DE_TEXTO = [
   'app-detalleconvocatoriacurso .main-content ion-item > ion-text',
   'app-detalleconvocatoriacurso .main-content ion-item ion-label.ion-text-end',
   'app-estadocuenta ion-row.row:not(.title) ion-col.col',
+  CELDAS_DE_CUOTAS,
   'app-examenes-extraordinario .main-content > * > :not(:has(.label_sin_registro))',
   'app-examen-extraordinario ion-card-subtitle ion-label',
   'app-examen-extraordinario ion-card-content .label-horarios p',
@@ -90,16 +94,6 @@ const PANTALLAS_SIN_DATOS = [
       `${LISTA_DEL_RESUMEN} > ion-item > ion-label:last-child`,
     ],
     textos: String.raw`[LMXJVSTN]|\d{1,2}|RESUMEN`,
-  },
-  {
-    selector: 'app-vencimientocuota .main-content',
-    elementos: [
-      '> div:only-child',
-      '> div > ion-grid:only-child',
-      '> div > ion-grid > ion-row.header:only-child',
-      '> div > ion-grid > ion-row.header > ion-col:nth-child(-n+3)',
-    ],
-    textos: 'Fecha de Vencimiento|Moneda|Saldo',
   },
 ];
 
@@ -270,8 +264,14 @@ export const flujos = [
         accion: { tipo: 'navegar', direccion: `${UAAPP}/estadocuenta` },
         esperar: {
           selector: enPantallaLista(
-            `${sinRelleno('app-estadocuenta')} ion-row.row:not(.title) ion-col.col`,
+            `${sinRelleno('app-estadocuenta')} ion-grid:has(> h6) ion-row.row ion-col.col`,
           ),
+          sinDatos: {
+            selector: enPantallaLista(
+              `${sinRelleno('app-estadocuenta')} ion-row.row:not(.title) ion-col.col`,
+            ),
+            motivo: SIN_CUOTA,
+          },
         },
       },
       {
@@ -279,7 +279,11 @@ export const flujos = [
         descripcion: 'Vencimientos y cuotas',
         accion: { tipo: 'navegar', direccion: `${UAAPP}/vencimientocuota` },
         esperar: {
-          selector: enPantallaLista(`${sinRelleno('app-vencimientocuota')} ion-row.header`),
+          selector: enPantallaLista(CELDAS_DE_CUOTAS),
+          sinDatos: {
+            selector: enPantallaLista(`${sinRelleno('app-vencimientocuota')} ion-row.header`),
+            motivo: SIN_CUOTA,
+          },
         },
       },
     ],

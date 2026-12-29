@@ -91,11 +91,14 @@ const PANTALLAS: Record<string, [etiqueta: string, contenido: string]> = {
     'app-estadocuenta',
     `<ion-row class="row title"><ion-col class="col">Débito</ion-col></ion-row>
     <ion-row class="row"><ion-col class="col">${PRIVADO}</ion-col></ion-row>
-    <ion-row class="row" data-tarda><ion-col class="col"><ion-skeleton-text>…</ion-skeleton-text></ion-col></ion-row>`,
+    <ion-row class="row" data-tarda><ion-col class="col"><ion-skeleton-text>…</ion-skeleton-text></ion-col></ion-row>
+    <ion-grid><h6>Vencimientos</h6><ion-row class="row title"><ion-col>Saldo</ion-col></ion-row>
+      <ion-row class="row"><ion-col class="col">${NUMERO_PRIVADO}</ion-col></ion-row></ion-grid>`,
   ],
   vencimientocuota: [
     'app-vencimientocuota',
-    '<div class="main-content"><div><ion-grid><ion-row class="header"><ion-col>Saldo</ion-col></ion-row></ion-grid></div></div>',
+    `<div class="main-content"><div><ion-grid><ion-row class="header"><ion-col>Saldo</ion-col></ion-row>
+      <ion-row><ion-col>${NUMERO_PRIVADO}</ion-col></ion-row></ion-grid></div></div>`,
   ],
   solicitudes: [
     'app-solicitudes',
@@ -129,7 +132,10 @@ function preparar({ pantallas, persona, movimiento }: Record<string, unknown>): 
     aviso.textContent = 'Cargando';
     document.body.append(aviso);
     salida.setAttribute('aria-hidden', 'true');
+    const vencida = todas[nombre]![1].includes('data-vencida');
+    if (vencida) localStorage.clear();
     setTimeout(() => {
+      if (vencida) return;
       aviso.remove();
       salida.removeAttribute('aria-hidden');
     }, 200);
@@ -171,7 +177,8 @@ function preparar({ pantallas, persona, movimiento }: Record<string, unknown>): 
       abrir('login');
     }
   });
-  abrir(location.pathname.split('/').at(-1)!);
+  const pedida = location.pathname.split('/').at(-1)!;
+  abrir(pedida === 'home' && !localStorage.getItem('token') ? 'login' : pedida);
 }
 
 const armarAplicacion = (cambios: typeof PANTALLAS = {}) => {
@@ -260,12 +267,6 @@ describe(
     });
 
     it.concurrent.each([
-      [
-        'T9',
-        'vencimientocuota',
-        '</ion-row></ion-grid>',
-        `</ion-row><ion-row>${NUMERO_PRIVADO}</ion-row></ion-grid>`,
-      ],
       ['T8', 'inscripciones', '<div></div>', `<div><p>${PRIVADO}</p></div>`],
       ['T8', 'inscripciones', '</app-contrato>', `<p>${PRIVADO}</p></app-contrato>`],
       ['T8', 'inscripciones', '<ion-badge>0</ion-badge>', `<span>${PRIVADO}</span>`],
@@ -280,7 +281,6 @@ describe(
         '</ion-item></ion-list>',
         `</ion-item><ion-item class="section">${PRIVADO}</ion-item></ion-list>`,
       ],
-      ['T9', 'vencimientocuota', 'Saldo', `Saldo ${NUMERO_PRIVADO}`],
     ])('%s se detiene si «%s» muestra datos sin zona', async (flujo, nombre, vacio, conDatos) => {
       const [etiqueta, contenido] = PANTALLAS[nombre]!;
       const cambiado = contenido.replace(vacio, conDatos);
@@ -302,6 +302,50 @@ describe(
       expect(estados.map(({ paso }) => paso)).toHaveLength(5);
       expect(estados[1]!.html).toContain('<ion-row>Xxxxxxx</ion-row>');
       expect(estados[1]!.html).toContain('<ion-item>0000</ion-item>');
+    });
+
+    it('T9 enmascara las cuotas y conserva los encabezados', () => {
+      const [cuenta, vencimientos] = recorrido.estados
+        .filter(({ paso }) => paso.startsWith('T9'))
+        .map(({ html }) => html);
+      expect(cuenta).toContain('<h6>Vencimientos</h6>');
+      expect(cuenta).toContain('<ion-col class="col">0000</ion-col>');
+      expect(vencimientos).toContain('<ion-col>Saldo</ion-col>');
+      expect(vencimientos).toContain('<ion-col>0000</ion-col>');
+    });
+
+    it.concurrent('T9 se audita vacío si no hay cuotas', async () => {
+      const vaciar = (nombre: string, fila: RegExp): [string, string] => {
+        const [etiqueta, contenido] = PANTALLAS[nombre]!;
+        expect(contenido).toMatch(fila);
+        return [etiqueta, contenido.replace(fila, '</ion-grid>')];
+      };
+      const { estados, mensajes, omitidos } = await recorrer(['T9'], {
+        estadocuenta: vaciar(
+          'estadocuenta',
+          /<ion-row class="row"><ion-col class="col">\d+<\/ion-col><\/ion-row><\/ion-grid>/,
+        ),
+        vencimientocuota: vaciar(
+          'vencimientocuota',
+          /<ion-row><ion-col>\d+<\/ion-col><\/ion-row><\/ion-grid>/,
+        ),
+      });
+      expect(estados.map(({ paso }) => paso)).toEqual(['T9-01', 'T9-02']);
+      expect(mensajes).toContain('Paso T9-01 sin datos: sin cuota pendiente');
+      expect(mensajes).toContain('Paso T9-02 sin datos: sin cuota pendiente');
+      expect(omitidos).toEqual([]);
+    });
+
+    it.concurrent('informa la sesión vencida si T9-01 no termina de cargar', async () => {
+      const vencida: [string, string] = ['app-estadocuenta', '<p data-vencida>Vencimientos</p>'];
+      await expect(recorrer(['T9'], { estadocuenta: vencida })).rejects.toThrow(
+        'la sesión del portal «uaapp-web» caducó en el paso T9-01',
+      );
+    });
+
+    it.concurrent('no confunde una carga que no termina con una sesión vencida', async () => {
+      const sinCuotas: [string, string] = ['app-estadocuenta', '<p>Vencimientos</p>'];
+      await expect(recorrer(['T9'], { estadocuenta: sinCuotas })).rejects.toThrow('Timeout');
     });
 
     it('conserva el color de las filas de la malla', () => {

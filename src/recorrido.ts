@@ -1,6 +1,14 @@
 import { setTimeout as pausar } from 'node:timers/promises';
-import type { ElementHandle, JSHandle, Locator, Page } from 'playwright';
-import type { Accion, CarruselDeclarado, Control, ControlProhibido, Flujo, Paso } from './tipos.ts';
+import { type ElementHandle, errors, type JSHandle, type Locator, type Page } from 'playwright';
+import type {
+  Accion,
+  CarruselDeclarado,
+  Control,
+  ControlProhibido,
+  Flujo,
+  Paso,
+  PasoNoAlcanzado,
+} from './tipos.ts';
 
 const MARCADOR_DE_CURSO = '{curso}';
 const INTENTOS_POR_DIAPOSITIVA = 5;
@@ -30,13 +38,14 @@ const SELECTOR_ACCIONABLE = [
   ...ROLES_ACCIONABLES.map((rol) => `[role="${rol}"]`),
 ].join();
 const LIMITE_PARA_FIJAR_EL_CONTROL = 30_000;
+const MARGEN_ANTES_DE_DARLO_POR_VACIO = 5_000;
 const LIMITE_DE_LA_VIGILANCIA = 2_000;
 const FORMAS_DE_CONTROL = [
   ['rol', 'nombre'],
   ['rol', 'patron'],
   ['selector', 'posicion', 'motivo'],
 ];
-const FORMAS_DE_PROHIBIDO = [['patron'], ['selector']];
+const FORMAS_DE_PROHIBIDO = [['patron'], ['selector'], ['nombre', 'salvo']];
 
 type Hallazgo = 'prohibido' | 'marco' | null;
 
@@ -52,9 +61,13 @@ export type PasoPreparado = Paso & Required<Pick<Paso, 'controlesProhibidos'>>;
 export interface SesionDelRecorrido {
   iniciar: (controlesProhibidos: ControlProhibido[]) => Promise<void>;
   exigirVigente: (paso: Paso) => Promise<void>;
+  exigirSoloLecturas: () => void;
+  comprobarTrasLaEspera: () => Promise<void>;
 }
 
 export interface RecursosDelRecorrido {
+  informar?: (mensaje: string) => void;
+  alOmitir?: (omitido: PasoNoAlcanzado) => void;
   curso?: string;
   sesion?: SesionDelRecorrido;
 }
@@ -63,6 +76,7 @@ export function validarFlujo(flujo: Flujo): void {
   for (const indice of flujo.pasos.keys()) {
     const paso = reunirProhibidos(flujo, indice);
     exigirSelectorDeRenderizado(paso);
+    exigirSinDatosBienDeclarado(flujo, indice);
     exigirPrefijosDistintos(paso);
     exigirMarcadoresConocidos(paso);
     const origen = `el paso ${paso.id}`;
@@ -94,11 +108,27 @@ export async function* recorrerFlujo(
   recursos: RecursosDelRecorrido = {},
 ): AsyncGenerator<PasoPreparado> {
   validarFlujo(flujo);
+  const vacios = new Map<string, string>();
   for (const indice of flujo.pasos.keys()) {
     const paso = reunirProhibidos(flujo, indice);
+    const faltante = paso.requiereDatosDe && vacios.get(paso.requiereDatosDe);
+    if (faltante) {
+      vacios.set(paso.id, faltante);
+      recursos.informar?.(`Paso ${paso.id} no alcanzado: ${faltante}`);
+      recursos.alOmitir?.({ flujo: flujo.codigo, paso: paso.id, motivo: faltante });
+      if (paso.ultimoPermitido) return;
+      continue;
+    }
     if (indice > 0) await pausar(pausaMilisegundos);
     try {
-      await ejecutarPaso(pagina, paso, pausaMilisegundos, recursos);
+      const motivo = await ejecutarPaso(pagina, paso, pausaMilisegundos, recursos);
+      if (motivo) {
+        vacios.set(paso.id, motivo);
+        recursos.informar?.(`Paso ${paso.id} sin datos: ${motivo}`);
+      }
+    } catch (error) {
+      if (error instanceof errors.TimeoutError) await recursos.sesion?.comprobarTrasLaEspera();
+      throw error;
     } finally {
       await recursos.sesion?.exigirVigente(paso);
     }
@@ -112,17 +142,23 @@ export async function ejecutarPaso(
   paso: Paso,
   pausaMilisegundos = 0,
   recursos: RecursosDelRecorrido = {},
-): Promise<void> {
+): Promise<string | undefined> {
   const selectorDeRenderizado = exigirSelectorDeRenderizado(paso);
 
   for (const accion of paso.accionesSinAuditar ?? []) {
     await realizarAccion(pagina, paso, accion, recursos);
     await pausar(pausaMilisegundos);
+    recursos.sesion?.exigirSoloLecturas();
   }
   await realizarAccion(pagina, paso, paso.accion, recursos);
 
-  await esperarVisible(pagina, selectorDeRenderizado);
-  if (paso.esperar.milisegundos) await pausar(paso.esperar.milisegundos);
+  const { sinDatos, milisegundos, unico } = paso.esperar;
+  let motivo: string | undefined;
+  if (sinDatos) motivo = await esperarDatosOVacio(pagina, selectorDeRenderizado, sinDatos);
+  else await esperarVisible(pagina, selectorDeRenderizado);
+  if (milisegundos) await pausar(milisegundos);
+  if (unico && !motivo) await exigirUnico(pagina, paso.id, selectorDeRenderizado);
+  return motivo;
 }
 
 export async function recorrerCarrusel<T>(
@@ -210,7 +246,8 @@ export async function accionarControl(
 ): Promise<void> {
   exigirControlPermitido(control, controlesProhibidos);
   const elemento = await fijarElemento(ubicarControl(ambito, control));
-  const vigilancia = await vigilarElemento(pagina, elemento, controlesProhibidos);
+  const vigentes = await quitarExceptuados(elemento, controlesProhibidos);
+  const vigilancia = await vigilarElemento(pagina, elemento, vigentes);
   let hallazgo = await vigilancia.evaluate(({ alEmpezar }) => alEmpezar);
   try {
     if (!hallazgo) await elemento.click();
@@ -226,6 +263,21 @@ export async function accionarControl(
       `el control ${describirControl(control)} contiene un marco, que no se puede comprobar, y no se acciona`,
     );
   }
+}
+
+async function quitarExceptuados(
+  elemento: ElementHandle<Element>,
+  controlesProhibidos: ControlProhibido[],
+): Promise<ControlProhibido[]> {
+  const vigentes: ControlProhibido[] = [];
+  for (const prohibido of controlesProhibidos) {
+    const exceptuado =
+      typeof prohibido === 'object' &&
+      'salvo' in prohibido &&
+      (await elemento.evaluate((elegido, salvo) => elegido.matches(salvo), prohibido.salvo));
+    if (!exceptuado) vigentes.push(prohibido);
+  }
+  return vigentes;
 }
 
 async function fijarElemento(ubicado: Locator): Promise<ElementHandle<Element>> {
@@ -291,8 +343,8 @@ async function vigilarElemento(
 }
 
 function ubicarPorRol(pagina: Page, nombres: NombreProhibido[]): Locator[] {
-  const exactos = nombres.filter((nombre) => typeof nombre === 'string').map(patronDeProhibido);
-  const patrones = nombres.filter((nombre) => typeof nombre === 'object').map(patronDeProhibido);
+  const exactos = nombres.filter((nombre) => !esPorPatron(nombre)).map(patronDeProhibido);
+  const patrones = nombres.filter(esPorPatron).map(patronDeProhibido);
   return [...(exactos.length > 0 ? [exactos.join('|')] : []), ...patrones].flatMap((patron) =>
     ROLES_ACCIONABLES.flatMap((rol) =>
       [false, true].map((includeHidden) =>
@@ -432,6 +484,32 @@ async function esperarVisible(pagina: Page, selector: string): Promise<void> {
   await pagina.locator(selector).filter({ visible: true }).first().waitFor();
 }
 
+async function exigirUnico(pagina: Page, paso: string, selector: string): Promise<void> {
+  const cantidad = await pagina.locator(selector).filter({ visible: true }).count();
+  if (cantidad === 1) return;
+  throw new Error(
+    `el paso ${paso} muestra ${cantidad} elementos «${selector}» y tenía que ser uno`,
+  );
+}
+
+async function esperarDatosOVacio(
+  pagina: Page,
+  selector: string,
+  sinDatos: { selector: string; motivo: string },
+): Promise<string | undefined> {
+  const datos = pagina.locator(selector).filter({ visible: true });
+  const vacio = pagina.locator(sinDatos.selector).filter({ visible: true });
+  await datos.or(vacio).first().waitFor();
+  try {
+    await datos.first().waitFor({ timeout: MARGEN_ANTES_DE_DARLO_POR_VACIO });
+    return undefined;
+  } catch (error) {
+    if (!(error instanceof errors.TimeoutError)) throw error;
+  }
+  await vacio.first().waitFor();
+  return (await datos.count()) > 0 ? undefined : sinDatos.motivo;
+}
+
 async function esperarDiapositiva(diapositivas: Locator, anterior?: number): Promise<number> {
   const limite = Date.now() + LIMITE_CAMBIO_DE_DIAPOSITIVA;
   let visibles: number[] = [];
@@ -507,9 +585,9 @@ export function declaraLoMismo(control: Control, prohibido: ControlProhibido): b
   if ('nombre' in control)
     return expresionDeProhibido(prohibido).test(normalizarNombre(control.nombre));
   if ('selector' in control) return false;
-  return typeof prohibido === 'string'
-    ? new RegExp(`^(?:${control.patron})$`, 'i').test(normalizarNombre(prohibido))
-    : control.patron === prohibido.patron;
+  return esPorPatron(prohibido)
+    ? control.patron === prohibido.patron
+    : new RegExp(`^(?:${control.patron})$`, 'i').test(normalizarNombre(nombreExacto(prohibido)));
 }
 
 function errorDeProhibido(control: Control): Error {
@@ -518,6 +596,14 @@ function errorDeProhibido(control: Control): Error {
 
 function esPorSelector(prohibido: ControlProhibido): prohibido is { selector: string } {
   return typeof prohibido === 'object' && 'selector' in prohibido;
+}
+
+function esPorPatron(prohibido: NombreProhibido): prohibido is { patron: string } {
+  return typeof prohibido === 'object' && 'patron' in prohibido;
+}
+
+function nombreExacto(prohibido: Exclude<NombreProhibido, { patron: string }>): string {
+  return typeof prohibido === 'string' ? prohibido : prohibido.nombre;
 }
 
 function expresionDeProhibido(prohibido: NombreProhibido): RegExp {
@@ -529,9 +615,9 @@ function anclarProhibido(patron: string): RegExp {
 }
 
 function patronDeProhibido(prohibido: NombreProhibido): string {
-  return typeof prohibido === 'string'
-    ? normalizarNombre(prohibido).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    : normalizarNombre(prohibido.patron);
+  return esPorPatron(prohibido)
+    ? normalizarNombre(prohibido.patron)
+    : normalizarNombre(nombreExacto(prohibido)).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 export function normalizarNombre(nombre: string): string {
@@ -558,10 +644,13 @@ export function exigirProhibidoBienDeclarado(origen: string, prohibido: ControlP
   if (typeof prohibido === 'string') return exigirTexto(origen, 'nombre', prohibido);
   if (!tieneUnaSolaForma(prohibido, FORMAS_DE_PROHIBIDO)) {
     throw new Error(
-      `${origen} debe declarar cada control prohibido de una sola forma: nombre, patrón o selector`,
+      `${origen} debe declarar cada control prohibido de una sola forma: nombre, patrón, selector, o nombre y excepción`,
     );
   }
-  if ('patron' in prohibido) exigirPatron(origen, prohibido.patron);
+  if ('salvo' in prohibido) {
+    exigirTexto(origen, 'nombre', prohibido.nombre);
+    exigirTexto(origen, 'salvo', prohibido.salvo);
+  } else if ('patron' in prohibido) exigirPatron(origen, prohibido.patron);
   else exigirTexto(origen, 'selector', prohibido.selector);
 }
 
@@ -584,6 +673,21 @@ function exigirPatron(origen: string, patron: string): void {
 
 export function exigirTexto(origen: string, campo: string, texto: string): void {
   if (!texto?.trim()) throw new Error(`${origen} declara un control con «${campo}» vacío`);
+}
+
+function exigirSinDatosBienDeclarado(flujo: Flujo, indice: number): void {
+  const { id, esperar, requiereDatosDe } = flujo.pasos[indice]!;
+  const { sinDatos } = esperar;
+  if (sinDatos && !(sinDatos.selector.trim() && sinDatos.motivo.trim())) {
+    throw new Error(`el paso ${id} declara «sinDatos» sin selector o sin motivo`);
+  }
+  if (requiereDatosDe === undefined) return;
+  const anterior = flujo.pasos.slice(0, indice).find((paso) => paso.id === requiereDatosDe);
+  if (!anterior?.esperar.sinDatos) {
+    throw new Error(
+      `el paso ${id} requiere los datos de «${requiereDatosDe}», que no es un paso anterior con «sinDatos»`,
+    );
+  }
 }
 
 function exigirPrefijosDistintos(paso: Paso): void {
